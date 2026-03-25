@@ -1,0 +1,4631 @@
+<!DOCTYPE html>
+<html lang="zh_cn" dir="ltr">
+<head>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # ELF（Executable and Linking Format） - ELF header(Ehdr) - ![f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png](images/f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png) - e_ident - 前 4 个字节是固定的 - ![5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png](images/5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png) - 第 5 个字节指示使用何种架构 - ![9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png](images/9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png) - 第 6 字节指示数据的大小端和编码方式 - ![3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png](images/3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png) - 第 7 字节指示 ELF 文件的版本 - ![fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png](images/fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png) - 第 8 字节指示 ELF 文件适用的操作系统和 ABI - ![7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png](images/7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png) - 第 9 字节指示 ABI 版本 - 依赖于 EI_OSABI - 可以使用 0 来填充此字段 - 第 10 字节是 padding 的开始 - 填充为 0 - 保留的字节 - e_type - 对象文件的类型 ![对象文件的类型](images/cd22b6e9227d31535750e3d0344fb80a0ac9613d446292f8845421b913b52b87.png) - e_machine - 要求的架构 ![要求的架构](images/ea86036c68ed898246a34d05b03f34550e8787ddacb93b2174f849696d20d7b0.png) - e_version - ELF 文件的版本 ![ELF 文件的版本](images/6f84711b4e2f8d490f1a3169be375d70b960c89bca2a54e318e7f3870e0b2c5b.png) - e_entry - 表示系统首次将控制权移交的虚拟地址，从此地址进程开始执行。如果文件没有关联的入口点，该字段的值将为零 - e_phoff - 程序头部表（program header table）在 ELF 文件中的偏移量（单位是字节） - e_shoff - section header table 在文件中的偏移量 - e_flags - 处理器特定的 flag - 以 EF_&amp;lt;machine_flag&amp;gt; 宏定义 - 目前还没有 - e_ehsize - elf header size - e_phentsize - 在 program header table 中的每一项（entry）的大小 - e_phnum - 在 program header table 中有多少项 - 如果大于或等于 PN_XNUM（0xffff），此字段的值为 0xffff。此时，真实的项数位于 sh_info（section header table） 中 - e_shentsize - section header table 中的每一项的大小 - e_shnum - 在 section header table 中有多少项 - 如果大于等于 SHN_LORESERVE（0xff00），此时， e_shnum = 0，且真实的项数位于 sh_size 中 - e_shstrndx - 在 section header table 中 name string table 的 index - 如果没有 name string table，那么，此字段为 SHN_UNDEF - 如果 index 大于 SHN_LORESERVE，则 e_shstrndx = SHN_XINDEX(0xffff)，并且真实的 index 在 sh_link 中 - Program header（Phdr） - ![fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png](images/fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png) - 每个 Phdr 描述一个段或者系统需要的其他信息 - p_type - 段的类型 - PT_NULL - 这个段没有被定义，其他字段是未定义的 - 让 Program header 忽略这个 entry - PT_LOAD - 可装载（load）由 p_filesz 和 p_memsz 指定的段 - 如果 p_memsz 大于 p_filesz，内存中多出来的部分将被填充为 0，并位于段的初始化数据之后 - p_filesz 不能大于 p_memsz - 程序头表中的 PT_LOAD 段条目会按照 p_vaddr（虚拟地址）字段升序排列 - PT_DYNAMIC - 描述动态链接的相关信息的段 - PT_INTERP - 指定用于调用解释器的一个以 null 结尾的路径名的位置和大小 - 此段类型仅对可执行文件有意义（尽管它也可能出现在共享对象中） - 在一个文件中，它不能出现超过一次 - 如果存在 PT_INTERP 段，它必须位于任何可加载段之前 - PT_NOTE - 表示一个存储注释信息的段 - 注释信息位于（ElfN_Nhdr）中 - PT_SHLIB - 保留 - PT_PHDR - 指示了程序头部表在文件中的位置以及在程序运行时内存中的位置 - 在一个 ELF 文件中，PT_PHDR 类型的段只能出现一次。这意味着每个 ELF 文件只能有一个 PT_PHDR 段来描述程序头表 - PT_PHDR 类型的段仅在程序头表作为程序内存映像的一部分时才会存在。如果程序头表不在内存映像中，就不会有 PT_PHDR 类型的段 - 如果文件中存在 PT_PHDR 段，它必须位于所有可加载段（PT_LOAD 类型的段）之前。这确保了在程序加载时，程序头表信息可以在加载其他段之前被正确处理 - PT_LOPROC 和 PT_HIPROC - [PT_LOPROC, PT_HIPROC] 范围的值用来保留给特定处理器或平台的自定义段类型 - PT_GNU_STACK - 被 linux 内核使用来控制栈的状态（通过 p_flags） - p_offset - 此段在文件中的偏移量 - p_vaddr - 此段在虚拟内存中的地址 - p_paddr - 在某些系统中，物理地址是有意义的，因此 p_paddr 字段用于指定段在物理内存中的实际地址。这对于一些特殊的硬件系统或者需要直接操作物理内存的情况可能是有用的 - 在 BSD 系统中，这个字段不被使用，必须被设置为零 - p_filesz - 该段在文件中的大小 - p_memsz - 该段在内存中的大小 - p_flags - ![6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png](images/6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png) - Section header(Shdr) - ![129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png](images/129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png) - sh_name - 该节的名字 - 是 string table section 的 index - sh_type - SHT_NULL - 该 section 不生效 - SHT_PROGBITS - 被程序所定义，只有对于该程序才有意义 - SHT_SYMTAB - 该节含有 symbol table - 包含一个完整的符号表，可能包含许多对动态链接不必要的符号，但是在静态链接过程中可能是有用的 - 通常，该节用于链接编辑（link editing），或者用于动态链接 - 除了 SHT_SYMTAB 节，一个对象文件还可以包含 SHT_DYNSYM 节，这是专门用于动态链接的符号表。SHT_DYNSYM 只包含动态链接时需要的符号，相比 SHT_SYMTAB 更加精简 - SHT_STRTAB - 包含一个 string table - 一个 ELF 文件可能包含多个这种类型的 section - SHT_RELA - 包含重定位条目（包含附加的加数（addends）） - Addends 是重定位条目中一个附加的数值，它与重定位类型一起使用，用于计算最终的地址或值 - 一个 ELF 文件可能包含多个这种类型的 section - SHT_HASH - 包含一个符号哈希表（symbol hash table） - 对于一个参与动态链接的对象文件必须包含此节 - 一个 ELF 文件只能含有一个此节 - SHT_DYNAMIC - 包含动态链接的相关信息 - 一个 ELF 文件只能含有一个此节 - SHT_NOTE - 包含注解（注解即是ElfN_Nhdr 结构体） - SHT_NOBITS - 这种类型的节在文件中不占用空间，但在其他方面与 SHT_PROGBITS 类似 - 尽管该节不包含实际的字节数据，但其 sh_offset 成员仍包含该节的概念性文件偏移量 - SHT_REL - 包含没有显式地指定 addends 的重定位条目 - 一个 ELF 文件可能包含多个这种类型的 section - SHT_SHLIB - 保留 - SHT_DYNSYM - 包含用于动态链接的最少符号集合 - SHT_LOUSER 和 SHT_HIUSER - [SHT_LOUSER, SHT_HIUSER] 是保留给应用程序使用的节类型 - SHT_LOPROC 和 SHT_HIPROC - [SHT_LOPROC, SHT_HIPROC] 是保留给处理器使用的节类型 - sh_flags - ![e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png](images/e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png) - sh_addr - 如果此节出现在内存中，那么此字段表示此节在虚拟内存中的地址 - sh_offset - 此节在文件中的偏移量 - 当 sh_type = SHT_NOBITS 时，表示在该文件中的概念偏移量 - sh_size - 包含该节的大小 - sh_link - 在节头部表中的索引 - 意义由节的类型所确定 - sh_info - 是一个 extra 字段，其值取决于节的类型 - sh_addralign - sh_addr 的对齐要求 - sh_addr mod sh_addralign 必须等于 0 - 只能是 2 的幂（0 或者 1 表示没有对齐要求） - sh_entsize - 有些节持有固定长度的 entry（例如符号表），此字段表示该 entry 的大小。如果没有持有固定长度的 entry，则为 0 - sections - .bss - 存储未初始化的数据 - 当程序进行初始化的时候会将此节的内容初始化为 0 - 此节的类型为 SHT_NOBITS - .comment - 存储版本控制信息 - 此节的各类型为 SHT_PROGBITS - .ctors - 存储已初始化指针，该初始化指针指向一个 C&#43;&#43; 的构造函数 - 此节的类型为 SHT_PROGBITS - .data - 存储已初始化的数据 - 此节的类型为 SHT_PROGBITS - .data1 - 同 .data - .debug - 存储编译器生成的符号调试信息，内容是未指定的 - 类型为 SHT_PROGBITS - .dtors - 存储已初始化的指针，指向一个 C&#43;&#43; 的解构函数 - .dynamic - 存储动态链接信息 - 此节的类型为 SHT_DYNAMIC - .dynstr - 存储动态链接所需要的字符串 - 此节的类型为 SHT_STRTAB - .dynsym - 存储动态链接的符号表 - 此节的类型为 SHT_DYNSYM - .fini - 存储可执行的指令，这些指令用于执行清理操作或释放资源。当程序正常退出时，系统会安排执行此节中的代码 - .gnu.version - 存储版本符号表（version symbol table），即一个 ElfN_Half 结构的数组 - 此节的类型为 SHT_GNU_versym - .gnu.version.d - 存储版本符号表的定义，是 ElfN_Verdef 结构体的数组 - 类型为 SHT_GNU_verdef - .gnu.version_r - 存储版本符号需要的元素，是 ElfN_Verneed 结构体的数组 - 类型为 SHT_GNU_versym - .got - 存储全局偏移量表（global offset table） - type = SHT_PROGBITS - .hash - 存储符号哈希表（symbol hash table） - type = SHT_HASH - .init - 存储可执行的指令。当一个程序开始运行之前，系统先执行这一节的指令 - type = SHT_PROGBITS - .interp - 包含程序解释器的路径名 - 如果文件有一个包含该节的可加载段，那么该节的属性会包含 SHF_ALLOC 位（表示该节会被分配到内存中）。如果没有包含，SHF_ALLOC 位将被关闭 - 该节的类型为 SHT_PROGBITS，表示它包含程序的实际数据 - .line - 包含符号调试的行号信息，描述源代码和机器码之前的对应关系 - type = SHT_PROGBITS - .note - 各种各样的注释 - type = SHT_NOTE - .note.ABI-tag - 用于声明运行时 ELF 文件所使用的 ABI - 可能包含操作系统的名字和其版本 - type = SHT_NOTE - .note.gnu.build-id - 存储一个唯一标识 ELF 文件内容的 ID - 具有相同 Build ID 的不同文件应该包含相同的可执行内容 - 此节可以帮助验证和跟踪二进制文件的版本或内容一致性。可以通过 GNU 链接器（ld(1)）的 --build-id 选项来生成这个 ID - type = SHT_NOTE - .note.GNU-stack - 用来声明 linux 对象文件的栈的属性 - 向 GNU 链接器表明该对象文件需要一个可执行的栈 - 此节的为一个属性是 SHF_EXECINSTR - type = SHF_EXECINSTR - .note.openbsd.ident - OpenBSD 原生可执行文件通常包含此节来标识自己，这样在加载文件时，内核可以跳过任何兼容的 ELF 二进制仿真测试 - 作用是在加载 OpenBSD 原生可执行文件时，避免进行兼容性检查 - .plt - 存储过程链接表 (Procedure Linkage Table) - 主要用于保存动态链接过程中调用外部函数的跳转表，具体属性取决于处理器架构 - type = SHT_PROGBITS - .relNAME - 该节保存重定位信息。如果文件具有包含重定位的可加载段，则该节的属性将包含 SHF_ALLOC 位。否则，该位将被关闭。按照惯例，&#34;NAME&#34; 由重定位应用到的节提供。因此，针对 .text 节的重定位节通常会命名为 .rel.text - type = SHT_REL - .relaNAME - 与 .relName 节一致，但是 type = SHT_RELA - .rodata - 存储只读数据 - type = SHT_PROGBITS - .rodata1 - 同 .rodata - .shstrtab - 存储节的名字 - type = SHT_STRTAB - .symtab - 存储符号表 - type = SHT_SYMTAB - .text - 存储程序的可执行指令 - type = SHT_PROGBITS - String and Symbol tables - symbol table ![symbol table](images/a69388d02c55fc4394c9af1f3a9d136470d4f494bfcccd0e017285d8eca4ad9b.png) - st_name - 在 symbol string table 中的一个 index - 如果是 0，则表示没有名字 - st_value - st_size - symbol 的 size - st_info - STT_NOTYPE - 符号类型未定义 - STT_OBJECT - 符号和一个 data object 关联 - STT_FUNC - STT_SECTION - 和一个 section 相关联 - 主要用于重定位 - 绑定类型 (st_bind) 通常为 STB_LOCAL，这意味着这些符号具有局部绑定，仅在定义它们的模块或文件内有效 - STT_FILE - 给出和此对象文件关联的源文件的名字 - 如果存在这种符号，它通常在文件的其他 STB_LOCAL 符号之前出现 - STT_LOPROC 和 STT_HIPORC - STB_LOCAL - 对于其他对象文件时不可见的符号 - STB_GLOBAL - 全局符号 - STB_WEAK - weak symbol 与全局符号类似，但是 weak symbol 的优先级较低 - STB_LOPROC 和 STB_HIPROC - 这些宏可以用来打包或解包 st_info 字段 ![这些宏可以用来打包或解包 st_info 字段](images/0fbf24ee135c7ac435bed282debde44b91a59bf3530d936ea824c310e7cc8f56.png) - st_other - 用来定义 symbol 的可见性 - STV_DEFAULT - 默认的符号可见性规则（symbol visibility rules） - STV_INTERNAL - STV_HIDDEN - 符号在其他模块中是不可见的 - STV_PROTECTED - 符号对于其他模块可见，但是在本地模块中对该符号的引用总是解析到本地符号而不会被外部模块的符号替代或覆盖 - st_shndex - 表示符号关联的节的索引 - 字符串表 - 字符串表节保存以空字符 (\\0) 结尾的字符序列，通常称为字符串 - 目标文件使用这些字符串来表示符号和节的名称。可以通过索引字符串表节来引用字符串 - 第一个字节，即索引为 0 的位置，被定义为保存一个空字节 (&#39;\\0&#39;)。同样地，字符串表的最后一个字节也被定义为保存一个空字节，以确保所有字符串都以空字符结尾 - 符号表 - 存储定位和重定位程序的符号定义和引用的相关信息 - relocation entries（rel &amp; rela） - ![af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png](images/af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png) - r_offset - 对于可重定位文件来说，r_offset 是从节的起始位置到需要应用重定位操作的存储单元的字节偏移量。换句话说，它指示了在节内需要进行重定位的位置 - 对于可执行文件或共享对象来说，表示需要进行重定位的存储单元的虚拟地址 - r_info - 指出在符号表中需要重定位的 index 和重定位的类型 - 可以用 ELF[32|64]_R_SYM 或这 ELF[32|64]_R_TYPE 来提取 - ![9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png](images/9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png) - r_addend - 一个常量 - Dynamic tags（Dyn） - ![d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png](images/d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png) - d_tag - 控制 d_un 字段的解释 - 可能的值 ![可能的值](images/fd75d636321503dfd064930d35057b585b5ef1cd5e925fe091d22ef5126ff328.png) - d_val - 一个整数值 - d_ptr - 表示一个虚拟地址，其意义由 d_tag 决定 - _DYNAMIC - 存储在 .dynamic 节中的所有Elf[32|64]_Dyn 结构体 - .dynamic 节中包含这样的结构体 - Notes（Hhdr） - ![21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png](images/21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png) - n_namesz - name 的长度（包含空字节在内） - name 会立即跟在此 note 的后面 - n_descsz - 描述的长度 - 会立即更在 name 字段的后面 - n_type - 依赖于 name 字段 - 当 e_type = ET_CORE 时 ![当 e_type = ET_CORE 时](images/7e5e8df7aae0f661227f2f74038e1d7ac8b5ce211835808330d8e81016bfd776.png) - 当 n_name = GNU 时 ![当 n_name = GNU 时](images/565c91fcf464062050a332d28596daf882ad4bbd11ed9ecf284cec4558b04b3e.png) - 当其他情况 ![当其他情况](images/8556797256b181cdfd8d67f956e7d7e1d5743bb15b1d1819318cf6d0fdf794fc.png)">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/">
+  <meta property="og:site_name" content="Cline&#39;s Blog">
+  <meta property="og:title" content="ELF（Executable and Linking Format）">
+  <meta property="og:description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # ELF（Executable and Linking Format） - ELF header(Ehdr) - ![f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png](images/f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png) - e_ident - 前 4 个字节是固定的 - ![5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png](images/5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png) - 第 5 个字节指示使用何种架构 - ![9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png](images/9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png) - 第 6 字节指示数据的大小端和编码方式 - ![3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png](images/3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png) - 第 7 字节指示 ELF 文件的版本 - ![fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png](images/fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png) - 第 8 字节指示 ELF 文件适用的操作系统和 ABI - ![7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png](images/7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png) - 第 9 字节指示 ABI 版本 - 依赖于 EI_OSABI - 可以使用 0 来填充此字段 - 第 10 字节是 padding 的开始 - 填充为 0 - 保留的字节 - e_type - 对象文件的类型 ![对象文件的类型](images/cd22b6e9227d31535750e3d0344fb80a0ac9613d446292f8845421b913b52b87.png) - e_machine - 要求的架构 ![要求的架构](images/ea86036c68ed898246a34d05b03f34550e8787ddacb93b2174f849696d20d7b0.png) - e_version - ELF 文件的版本 ![ELF 文件的版本](images/6f84711b4e2f8d490f1a3169be375d70b960c89bca2a54e318e7f3870e0b2c5b.png) - e_entry - 表示系统首次将控制权移交的虚拟地址，从此地址进程开始执行。如果文件没有关联的入口点，该字段的值将为零 - e_phoff - 程序头部表（program header table）在 ELF 文件中的偏移量（单位是字节） - e_shoff - section header table 在文件中的偏移量 - e_flags - 处理器特定的 flag - 以 EF_&amp;lt;machine_flag&amp;gt; 宏定义 - 目前还没有 - e_ehsize - elf header size - e_phentsize - 在 program header table 中的每一项（entry）的大小 - e_phnum - 在 program header table 中有多少项 - 如果大于或等于 PN_XNUM（0xffff），此字段的值为 0xffff。此时，真实的项数位于 sh_info（section header table） 中 - e_shentsize - section header table 中的每一项的大小 - e_shnum - 在 section header table 中有多少项 - 如果大于等于 SHN_LORESERVE（0xff00），此时， e_shnum = 0，且真实的项数位于 sh_size 中 - e_shstrndx - 在 section header table 中 name string table 的 index - 如果没有 name string table，那么，此字段为 SHN_UNDEF - 如果 index 大于 SHN_LORESERVE，则 e_shstrndx = SHN_XINDEX(0xffff)，并且真实的 index 在 sh_link 中 - Program header（Phdr） - ![fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png](images/fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png) - 每个 Phdr 描述一个段或者系统需要的其他信息 - p_type - 段的类型 - PT_NULL - 这个段没有被定义，其他字段是未定义的 - 让 Program header 忽略这个 entry - PT_LOAD - 可装载（load）由 p_filesz 和 p_memsz 指定的段 - 如果 p_memsz 大于 p_filesz，内存中多出来的部分将被填充为 0，并位于段的初始化数据之后 - p_filesz 不能大于 p_memsz - 程序头表中的 PT_LOAD 段条目会按照 p_vaddr（虚拟地址）字段升序排列 - PT_DYNAMIC - 描述动态链接的相关信息的段 - PT_INTERP - 指定用于调用解释器的一个以 null 结尾的路径名的位置和大小 - 此段类型仅对可执行文件有意义（尽管它也可能出现在共享对象中） - 在一个文件中，它不能出现超过一次 - 如果存在 PT_INTERP 段，它必须位于任何可加载段之前 - PT_NOTE - 表示一个存储注释信息的段 - 注释信息位于（ElfN_Nhdr）中 - PT_SHLIB - 保留 - PT_PHDR - 指示了程序头部表在文件中的位置以及在程序运行时内存中的位置 - 在一个 ELF 文件中，PT_PHDR 类型的段只能出现一次。这意味着每个 ELF 文件只能有一个 PT_PHDR 段来描述程序头表 - PT_PHDR 类型的段仅在程序头表作为程序内存映像的一部分时才会存在。如果程序头表不在内存映像中，就不会有 PT_PHDR 类型的段 - 如果文件中存在 PT_PHDR 段，它必须位于所有可加载段（PT_LOAD 类型的段）之前。这确保了在程序加载时，程序头表信息可以在加载其他段之前被正确处理 - PT_LOPROC 和 PT_HIPROC - [PT_LOPROC, PT_HIPROC] 范围的值用来保留给特定处理器或平台的自定义段类型 - PT_GNU_STACK - 被 linux 内核使用来控制栈的状态（通过 p_flags） - p_offset - 此段在文件中的偏移量 - p_vaddr - 此段在虚拟内存中的地址 - p_paddr - 在某些系统中，物理地址是有意义的，因此 p_paddr 字段用于指定段在物理内存中的实际地址。这对于一些特殊的硬件系统或者需要直接操作物理内存的情况可能是有用的 - 在 BSD 系统中，这个字段不被使用，必须被设置为零 - p_filesz - 该段在文件中的大小 - p_memsz - 该段在内存中的大小 - p_flags - ![6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png](images/6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png) - Section header(Shdr) - ![129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png](images/129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png) - sh_name - 该节的名字 - 是 string table section 的 index - sh_type - SHT_NULL - 该 section 不生效 - SHT_PROGBITS - 被程序所定义，只有对于该程序才有意义 - SHT_SYMTAB - 该节含有 symbol table - 包含一个完整的符号表，可能包含许多对动态链接不必要的符号，但是在静态链接过程中可能是有用的 - 通常，该节用于链接编辑（link editing），或者用于动态链接 - 除了 SHT_SYMTAB 节，一个对象文件还可以包含 SHT_DYNSYM 节，这是专门用于动态链接的符号表。SHT_DYNSYM 只包含动态链接时需要的符号，相比 SHT_SYMTAB 更加精简 - SHT_STRTAB - 包含一个 string table - 一个 ELF 文件可能包含多个这种类型的 section - SHT_RELA - 包含重定位条目（包含附加的加数（addends）） - Addends 是重定位条目中一个附加的数值，它与重定位类型一起使用，用于计算最终的地址或值 - 一个 ELF 文件可能包含多个这种类型的 section - SHT_HASH - 包含一个符号哈希表（symbol hash table） - 对于一个参与动态链接的对象文件必须包含此节 - 一个 ELF 文件只能含有一个此节 - SHT_DYNAMIC - 包含动态链接的相关信息 - 一个 ELF 文件只能含有一个此节 - SHT_NOTE - 包含注解（注解即是ElfN_Nhdr 结构体） - SHT_NOBITS - 这种类型的节在文件中不占用空间，但在其他方面与 SHT_PROGBITS 类似 - 尽管该节不包含实际的字节数据，但其 sh_offset 成员仍包含该节的概念性文件偏移量 - SHT_REL - 包含没有显式地指定 addends 的重定位条目 - 一个 ELF 文件可能包含多个这种类型的 section - SHT_SHLIB - 保留 - SHT_DYNSYM - 包含用于动态链接的最少符号集合 - SHT_LOUSER 和 SHT_HIUSER - [SHT_LOUSER, SHT_HIUSER] 是保留给应用程序使用的节类型 - SHT_LOPROC 和 SHT_HIPROC - [SHT_LOPROC, SHT_HIPROC] 是保留给处理器使用的节类型 - sh_flags - ![e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png](images/e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png) - sh_addr - 如果此节出现在内存中，那么此字段表示此节在虚拟内存中的地址 - sh_offset - 此节在文件中的偏移量 - 当 sh_type = SHT_NOBITS 时，表示在该文件中的概念偏移量 - sh_size - 包含该节的大小 - sh_link - 在节头部表中的索引 - 意义由节的类型所确定 - sh_info - 是一个 extra 字段，其值取决于节的类型 - sh_addralign - sh_addr 的对齐要求 - sh_addr mod sh_addralign 必须等于 0 - 只能是 2 的幂（0 或者 1 表示没有对齐要求） - sh_entsize - 有些节持有固定长度的 entry（例如符号表），此字段表示该 entry 的大小。如果没有持有固定长度的 entry，则为 0 - sections - .bss - 存储未初始化的数据 - 当程序进行初始化的时候会将此节的内容初始化为 0 - 此节的类型为 SHT_NOBITS - .comment - 存储版本控制信息 - 此节的各类型为 SHT_PROGBITS - .ctors - 存储已初始化指针，该初始化指针指向一个 C&#43;&#43; 的构造函数 - 此节的类型为 SHT_PROGBITS - .data - 存储已初始化的数据 - 此节的类型为 SHT_PROGBITS - .data1 - 同 .data - .debug - 存储编译器生成的符号调试信息，内容是未指定的 - 类型为 SHT_PROGBITS - .dtors - 存储已初始化的指针，指向一个 C&#43;&#43; 的解构函数 - .dynamic - 存储动态链接信息 - 此节的类型为 SHT_DYNAMIC - .dynstr - 存储动态链接所需要的字符串 - 此节的类型为 SHT_STRTAB - .dynsym - 存储动态链接的符号表 - 此节的类型为 SHT_DYNSYM - .fini - 存储可执行的指令，这些指令用于执行清理操作或释放资源。当程序正常退出时，系统会安排执行此节中的代码 - .gnu.version - 存储版本符号表（version symbol table），即一个 ElfN_Half 结构的数组 - 此节的类型为 SHT_GNU_versym - .gnu.version.d - 存储版本符号表的定义，是 ElfN_Verdef 结构体的数组 - 类型为 SHT_GNU_verdef - .gnu.version_r - 存储版本符号需要的元素，是 ElfN_Verneed 结构体的数组 - 类型为 SHT_GNU_versym - .got - 存储全局偏移量表（global offset table） - type = SHT_PROGBITS - .hash - 存储符号哈希表（symbol hash table） - type = SHT_HASH - .init - 存储可执行的指令。当一个程序开始运行之前，系统先执行这一节的指令 - type = SHT_PROGBITS - .interp - 包含程序解释器的路径名 - 如果文件有一个包含该节的可加载段，那么该节的属性会包含 SHF_ALLOC 位（表示该节会被分配到内存中）。如果没有包含，SHF_ALLOC 位将被关闭 - 该节的类型为 SHT_PROGBITS，表示它包含程序的实际数据 - .line - 包含符号调试的行号信息，描述源代码和机器码之前的对应关系 - type = SHT_PROGBITS - .note - 各种各样的注释 - type = SHT_NOTE - .note.ABI-tag - 用于声明运行时 ELF 文件所使用的 ABI - 可能包含操作系统的名字和其版本 - type = SHT_NOTE - .note.gnu.build-id - 存储一个唯一标识 ELF 文件内容的 ID - 具有相同 Build ID 的不同文件应该包含相同的可执行内容 - 此节可以帮助验证和跟踪二进制文件的版本或内容一致性。可以通过 GNU 链接器（ld(1)）的 --build-id 选项来生成这个 ID - type = SHT_NOTE - .note.GNU-stack - 用来声明 linux 对象文件的栈的属性 - 向 GNU 链接器表明该对象文件需要一个可执行的栈 - 此节的为一个属性是 SHF_EXECINSTR - type = SHF_EXECINSTR - .note.openbsd.ident - OpenBSD 原生可执行文件通常包含此节来标识自己，这样在加载文件时，内核可以跳过任何兼容的 ELF 二进制仿真测试 - 作用是在加载 OpenBSD 原生可执行文件时，避免进行兼容性检查 - .plt - 存储过程链接表 (Procedure Linkage Table) - 主要用于保存动态链接过程中调用外部函数的跳转表，具体属性取决于处理器架构 - type = SHT_PROGBITS - .relNAME - 该节保存重定位信息。如果文件具有包含重定位的可加载段，则该节的属性将包含 SHF_ALLOC 位。否则，该位将被关闭。按照惯例，&#34;NAME&#34; 由重定位应用到的节提供。因此，针对 .text 节的重定位节通常会命名为 .rel.text - type = SHT_REL - .relaNAME - 与 .relName 节一致，但是 type = SHT_RELA - .rodata - 存储只读数据 - type = SHT_PROGBITS - .rodata1 - 同 .rodata - .shstrtab - 存储节的名字 - type = SHT_STRTAB - .symtab - 存储符号表 - type = SHT_SYMTAB - .text - 存储程序的可执行指令 - type = SHT_PROGBITS - String and Symbol tables - symbol table ![symbol table](images/a69388d02c55fc4394c9af1f3a9d136470d4f494bfcccd0e017285d8eca4ad9b.png) - st_name - 在 symbol string table 中的一个 index - 如果是 0，则表示没有名字 - st_value - st_size - symbol 的 size - st_info - STT_NOTYPE - 符号类型未定义 - STT_OBJECT - 符号和一个 data object 关联 - STT_FUNC - STT_SECTION - 和一个 section 相关联 - 主要用于重定位 - 绑定类型 (st_bind) 通常为 STB_LOCAL，这意味着这些符号具有局部绑定，仅在定义它们的模块或文件内有效 - STT_FILE - 给出和此对象文件关联的源文件的名字 - 如果存在这种符号，它通常在文件的其他 STB_LOCAL 符号之前出现 - STT_LOPROC 和 STT_HIPORC - STB_LOCAL - 对于其他对象文件时不可见的符号 - STB_GLOBAL - 全局符号 - STB_WEAK - weak symbol 与全局符号类似，但是 weak symbol 的优先级较低 - STB_LOPROC 和 STB_HIPROC - 这些宏可以用来打包或解包 st_info 字段 ![这些宏可以用来打包或解包 st_info 字段](images/0fbf24ee135c7ac435bed282debde44b91a59bf3530d936ea824c310e7cc8f56.png) - st_other - 用来定义 symbol 的可见性 - STV_DEFAULT - 默认的符号可见性规则（symbol visibility rules） - STV_INTERNAL - STV_HIDDEN - 符号在其他模块中是不可见的 - STV_PROTECTED - 符号对于其他模块可见，但是在本地模块中对该符号的引用总是解析到本地符号而不会被外部模块的符号替代或覆盖 - st_shndex - 表示符号关联的节的索引 - 字符串表 - 字符串表节保存以空字符 (\\0) 结尾的字符序列，通常称为字符串 - 目标文件使用这些字符串来表示符号和节的名称。可以通过索引字符串表节来引用字符串 - 第一个字节，即索引为 0 的位置，被定义为保存一个空字节 (&#39;\\0&#39;)。同样地，字符串表的最后一个字节也被定义为保存一个空字节，以确保所有字符串都以空字符结尾 - 符号表 - 存储定位和重定位程序的符号定义和引用的相关信息 - relocation entries（rel &amp; rela） - ![af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png](images/af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png) - r_offset - 对于可重定位文件来说，r_offset 是从节的起始位置到需要应用重定位操作的存储单元的字节偏移量。换句话说，它指示了在节内需要进行重定位的位置 - 对于可执行文件或共享对象来说，表示需要进行重定位的存储单元的虚拟地址 - r_info - 指出在符号表中需要重定位的 index 和重定位的类型 - 可以用 ELF[32|64]_R_SYM 或这 ELF[32|64]_R_TYPE 来提取 - ![9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png](images/9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png) - r_addend - 一个常量 - Dynamic tags（Dyn） - ![d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png](images/d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png) - d_tag - 控制 d_un 字段的解释 - 可能的值 ![可能的值](images/fd75d636321503dfd064930d35057b585b5ef1cd5e925fe091d22ef5126ff328.png) - d_val - 一个整数值 - d_ptr - 表示一个虚拟地址，其意义由 d_tag 决定 - _DYNAMIC - 存储在 .dynamic 节中的所有Elf[32|64]_Dyn 结构体 - .dynamic 节中包含这样的结构体 - Notes（Hhdr） - ![21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png](images/21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png) - n_namesz - name 的长度（包含空字节在内） - name 会立即跟在此 note 的后面 - n_descsz - 描述的长度 - 会立即更在 name 字段的后面 - n_type - 依赖于 name 字段 - 当 e_type = ET_CORE 时 ![当 e_type = ET_CORE 时](images/7e5e8df7aae0f661227f2f74038e1d7ac8b5ce211835808330d8e81016bfd776.png) - 当 n_name = GNU 时 ![当 n_name = GNU 时](images/565c91fcf464062050a332d28596daf882ad4bbd11ed9ecf284cec4558b04b3e.png) - 当其他情况 ![当其他情况](images/8556797256b181cdfd8d67f956e7d7e1d5743bb15b1d1819318cf6d0fdf794fc.png)">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="website">
+
+
+  <meta itemprop="name" content="ELF（Executable and Linking Format）">
+  <meta itemprop="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # ELF（Executable and Linking Format） - ELF header(Ehdr) - ![f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png](images/f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png) - e_ident - 前 4 个字节是固定的 - ![5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png](images/5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png) - 第 5 个字节指示使用何种架构 - ![9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png](images/9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png) - 第 6 字节指示数据的大小端和编码方式 - ![3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png](images/3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png) - 第 7 字节指示 ELF 文件的版本 - ![fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png](images/fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png) - 第 8 字节指示 ELF 文件适用的操作系统和 ABI - ![7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png](images/7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png) - 第 9 字节指示 ABI 版本 - 依赖于 EI_OSABI - 可以使用 0 来填充此字段 - 第 10 字节是 padding 的开始 - 填充为 0 - 保留的字节 - e_type - 对象文件的类型 ![对象文件的类型](images/cd22b6e9227d31535750e3d0344fb80a0ac9613d446292f8845421b913b52b87.png) - e_machine - 要求的架构 ![要求的架构](images/ea86036c68ed898246a34d05b03f34550e8787ddacb93b2174f849696d20d7b0.png) - e_version - ELF 文件的版本 ![ELF 文件的版本](images/6f84711b4e2f8d490f1a3169be375d70b960c89bca2a54e318e7f3870e0b2c5b.png) - e_entry - 表示系统首次将控制权移交的虚拟地址，从此地址进程开始执行。如果文件没有关联的入口点，该字段的值将为零 - e_phoff - 程序头部表（program header table）在 ELF 文件中的偏移量（单位是字节） - e_shoff - section header table 在文件中的偏移量 - e_flags - 处理器特定的 flag - 以 EF_&amp;lt;machine_flag&amp;gt; 宏定义 - 目前还没有 - e_ehsize - elf header size - e_phentsize - 在 program header table 中的每一项（entry）的大小 - e_phnum - 在 program header table 中有多少项 - 如果大于或等于 PN_XNUM（0xffff），此字段的值为 0xffff。此时，真实的项数位于 sh_info（section header table） 中 - e_shentsize - section header table 中的每一项的大小 - e_shnum - 在 section header table 中有多少项 - 如果大于等于 SHN_LORESERVE（0xff00），此时， e_shnum = 0，且真实的项数位于 sh_size 中 - e_shstrndx - 在 section header table 中 name string table 的 index - 如果没有 name string table，那么，此字段为 SHN_UNDEF - 如果 index 大于 SHN_LORESERVE，则 e_shstrndx = SHN_XINDEX(0xffff)，并且真实的 index 在 sh_link 中 - Program header（Phdr） - ![fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png](images/fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png) - 每个 Phdr 描述一个段或者系统需要的其他信息 - p_type - 段的类型 - PT_NULL - 这个段没有被定义，其他字段是未定义的 - 让 Program header 忽略这个 entry - PT_LOAD - 可装载（load）由 p_filesz 和 p_memsz 指定的段 - 如果 p_memsz 大于 p_filesz，内存中多出来的部分将被填充为 0，并位于段的初始化数据之后 - p_filesz 不能大于 p_memsz - 程序头表中的 PT_LOAD 段条目会按照 p_vaddr（虚拟地址）字段升序排列 - PT_DYNAMIC - 描述动态链接的相关信息的段 - PT_INTERP - 指定用于调用解释器的一个以 null 结尾的路径名的位置和大小 - 此段类型仅对可执行文件有意义（尽管它也可能出现在共享对象中） - 在一个文件中，它不能出现超过一次 - 如果存在 PT_INTERP 段，它必须位于任何可加载段之前 - PT_NOTE - 表示一个存储注释信息的段 - 注释信息位于（ElfN_Nhdr）中 - PT_SHLIB - 保留 - PT_PHDR - 指示了程序头部表在文件中的位置以及在程序运行时内存中的位置 - 在一个 ELF 文件中，PT_PHDR 类型的段只能出现一次。这意味着每个 ELF 文件只能有一个 PT_PHDR 段来描述程序头表 - PT_PHDR 类型的段仅在程序头表作为程序内存映像的一部分时才会存在。如果程序头表不在内存映像中，就不会有 PT_PHDR 类型的段 - 如果文件中存在 PT_PHDR 段，它必须位于所有可加载段（PT_LOAD 类型的段）之前。这确保了在程序加载时，程序头表信息可以在加载其他段之前被正确处理 - PT_LOPROC 和 PT_HIPROC - [PT_LOPROC, PT_HIPROC] 范围的值用来保留给特定处理器或平台的自定义段类型 - PT_GNU_STACK - 被 linux 内核使用来控制栈的状态（通过 p_flags） - p_offset - 此段在文件中的偏移量 - p_vaddr - 此段在虚拟内存中的地址 - p_paddr - 在某些系统中，物理地址是有意义的，因此 p_paddr 字段用于指定段在物理内存中的实际地址。这对于一些特殊的硬件系统或者需要直接操作物理内存的情况可能是有用的 - 在 BSD 系统中，这个字段不被使用，必须被设置为零 - p_filesz - 该段在文件中的大小 - p_memsz - 该段在内存中的大小 - p_flags - ![6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png](images/6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png) - Section header(Shdr) - ![129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png](images/129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png) - sh_name - 该节的名字 - 是 string table section 的 index - sh_type - SHT_NULL - 该 section 不生效 - SHT_PROGBITS - 被程序所定义，只有对于该程序才有意义 - SHT_SYMTAB - 该节含有 symbol table - 包含一个完整的符号表，可能包含许多对动态链接不必要的符号，但是在静态链接过程中可能是有用的 - 通常，该节用于链接编辑（link editing），或者用于动态链接 - 除了 SHT_SYMTAB 节，一个对象文件还可以包含 SHT_DYNSYM 节，这是专门用于动态链接的符号表。SHT_DYNSYM 只包含动态链接时需要的符号，相比 SHT_SYMTAB 更加精简 - SHT_STRTAB - 包含一个 string table - 一个 ELF 文件可能包含多个这种类型的 section - SHT_RELA - 包含重定位条目（包含附加的加数（addends）） - Addends 是重定位条目中一个附加的数值，它与重定位类型一起使用，用于计算最终的地址或值 - 一个 ELF 文件可能包含多个这种类型的 section - SHT_HASH - 包含一个符号哈希表（symbol hash table） - 对于一个参与动态链接的对象文件必须包含此节 - 一个 ELF 文件只能含有一个此节 - SHT_DYNAMIC - 包含动态链接的相关信息 - 一个 ELF 文件只能含有一个此节 - SHT_NOTE - 包含注解（注解即是ElfN_Nhdr 结构体） - SHT_NOBITS - 这种类型的节在文件中不占用空间，但在其他方面与 SHT_PROGBITS 类似 - 尽管该节不包含实际的字节数据，但其 sh_offset 成员仍包含该节的概念性文件偏移量 - SHT_REL - 包含没有显式地指定 addends 的重定位条目 - 一个 ELF 文件可能包含多个这种类型的 section - SHT_SHLIB - 保留 - SHT_DYNSYM - 包含用于动态链接的最少符号集合 - SHT_LOUSER 和 SHT_HIUSER - [SHT_LOUSER, SHT_HIUSER] 是保留给应用程序使用的节类型 - SHT_LOPROC 和 SHT_HIPROC - [SHT_LOPROC, SHT_HIPROC] 是保留给处理器使用的节类型 - sh_flags - ![e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png](images/e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png) - sh_addr - 如果此节出现在内存中，那么此字段表示此节在虚拟内存中的地址 - sh_offset - 此节在文件中的偏移量 - 当 sh_type = SHT_NOBITS 时，表示在该文件中的概念偏移量 - sh_size - 包含该节的大小 - sh_link - 在节头部表中的索引 - 意义由节的类型所确定 - sh_info - 是一个 extra 字段，其值取决于节的类型 - sh_addralign - sh_addr 的对齐要求 - sh_addr mod sh_addralign 必须等于 0 - 只能是 2 的幂（0 或者 1 表示没有对齐要求） - sh_entsize - 有些节持有固定长度的 entry（例如符号表），此字段表示该 entry 的大小。如果没有持有固定长度的 entry，则为 0 - sections - .bss - 存储未初始化的数据 - 当程序进行初始化的时候会将此节的内容初始化为 0 - 此节的类型为 SHT_NOBITS - .comment - 存储版本控制信息 - 此节的各类型为 SHT_PROGBITS - .ctors - 存储已初始化指针，该初始化指针指向一个 C&#43;&#43; 的构造函数 - 此节的类型为 SHT_PROGBITS - .data - 存储已初始化的数据 - 此节的类型为 SHT_PROGBITS - .data1 - 同 .data - .debug - 存储编译器生成的符号调试信息，内容是未指定的 - 类型为 SHT_PROGBITS - .dtors - 存储已初始化的指针，指向一个 C&#43;&#43; 的解构函数 - .dynamic - 存储动态链接信息 - 此节的类型为 SHT_DYNAMIC - .dynstr - 存储动态链接所需要的字符串 - 此节的类型为 SHT_STRTAB - .dynsym - 存储动态链接的符号表 - 此节的类型为 SHT_DYNSYM - .fini - 存储可执行的指令，这些指令用于执行清理操作或释放资源。当程序正常退出时，系统会安排执行此节中的代码 - .gnu.version - 存储版本符号表（version symbol table），即一个 ElfN_Half 结构的数组 - 此节的类型为 SHT_GNU_versym - .gnu.version.d - 存储版本符号表的定义，是 ElfN_Verdef 结构体的数组 - 类型为 SHT_GNU_verdef - .gnu.version_r - 存储版本符号需要的元素，是 ElfN_Verneed 结构体的数组 - 类型为 SHT_GNU_versym - .got - 存储全局偏移量表（global offset table） - type = SHT_PROGBITS - .hash - 存储符号哈希表（symbol hash table） - type = SHT_HASH - .init - 存储可执行的指令。当一个程序开始运行之前，系统先执行这一节的指令 - type = SHT_PROGBITS - .interp - 包含程序解释器的路径名 - 如果文件有一个包含该节的可加载段，那么该节的属性会包含 SHF_ALLOC 位（表示该节会被分配到内存中）。如果没有包含，SHF_ALLOC 位将被关闭 - 该节的类型为 SHT_PROGBITS，表示它包含程序的实际数据 - .line - 包含符号调试的行号信息，描述源代码和机器码之前的对应关系 - type = SHT_PROGBITS - .note - 各种各样的注释 - type = SHT_NOTE - .note.ABI-tag - 用于声明运行时 ELF 文件所使用的 ABI - 可能包含操作系统的名字和其版本 - type = SHT_NOTE - .note.gnu.build-id - 存储一个唯一标识 ELF 文件内容的 ID - 具有相同 Build ID 的不同文件应该包含相同的可执行内容 - 此节可以帮助验证和跟踪二进制文件的版本或内容一致性。可以通过 GNU 链接器（ld(1)）的 --build-id 选项来生成这个 ID - type = SHT_NOTE - .note.GNU-stack - 用来声明 linux 对象文件的栈的属性 - 向 GNU 链接器表明该对象文件需要一个可执行的栈 - 此节的为一个属性是 SHF_EXECINSTR - type = SHF_EXECINSTR - .note.openbsd.ident - OpenBSD 原生可执行文件通常包含此节来标识自己，这样在加载文件时，内核可以跳过任何兼容的 ELF 二进制仿真测试 - 作用是在加载 OpenBSD 原生可执行文件时，避免进行兼容性检查 - .plt - 存储过程链接表 (Procedure Linkage Table) - 主要用于保存动态链接过程中调用外部函数的跳转表，具体属性取决于处理器架构 - type = SHT_PROGBITS - .relNAME - 该节保存重定位信息。如果文件具有包含重定位的可加载段，则该节的属性将包含 SHF_ALLOC 位。否则，该位将被关闭。按照惯例，&#34;NAME&#34; 由重定位应用到的节提供。因此，针对 .text 节的重定位节通常会命名为 .rel.text - type = SHT_REL - .relaNAME - 与 .relName 节一致，但是 type = SHT_RELA - .rodata - 存储只读数据 - type = SHT_PROGBITS - .rodata1 - 同 .rodata - .shstrtab - 存储节的名字 - type = SHT_STRTAB - .symtab - 存储符号表 - type = SHT_SYMTAB - .text - 存储程序的可执行指令 - type = SHT_PROGBITS - String and Symbol tables - symbol table ![symbol table](images/a69388d02c55fc4394c9af1f3a9d136470d4f494bfcccd0e017285d8eca4ad9b.png) - st_name - 在 symbol string table 中的一个 index - 如果是 0，则表示没有名字 - st_value - st_size - symbol 的 size - st_info - STT_NOTYPE - 符号类型未定义 - STT_OBJECT - 符号和一个 data object 关联 - STT_FUNC - STT_SECTION - 和一个 section 相关联 - 主要用于重定位 - 绑定类型 (st_bind) 通常为 STB_LOCAL，这意味着这些符号具有局部绑定，仅在定义它们的模块或文件内有效 - STT_FILE - 给出和此对象文件关联的源文件的名字 - 如果存在这种符号，它通常在文件的其他 STB_LOCAL 符号之前出现 - STT_LOPROC 和 STT_HIPORC - STB_LOCAL - 对于其他对象文件时不可见的符号 - STB_GLOBAL - 全局符号 - STB_WEAK - weak symbol 与全局符号类似，但是 weak symbol 的优先级较低 - STB_LOPROC 和 STB_HIPROC - 这些宏可以用来打包或解包 st_info 字段 ![这些宏可以用来打包或解包 st_info 字段](images/0fbf24ee135c7ac435bed282debde44b91a59bf3530d936ea824c310e7cc8f56.png) - st_other - 用来定义 symbol 的可见性 - STV_DEFAULT - 默认的符号可见性规则（symbol visibility rules） - STV_INTERNAL - STV_HIDDEN - 符号在其他模块中是不可见的 - STV_PROTECTED - 符号对于其他模块可见，但是在本地模块中对该符号的引用总是解析到本地符号而不会被外部模块的符号替代或覆盖 - st_shndex - 表示符号关联的节的索引 - 字符串表 - 字符串表节保存以空字符 (\\0) 结尾的字符序列，通常称为字符串 - 目标文件使用这些字符串来表示符号和节的名称。可以通过索引字符串表节来引用字符串 - 第一个字节，即索引为 0 的位置，被定义为保存一个空字节 (&#39;\\0&#39;)。同样地，字符串表的最后一个字节也被定义为保存一个空字节，以确保所有字符串都以空字符结尾 - 符号表 - 存储定位和重定位程序的符号定义和引用的相关信息 - relocation entries（rel &amp; rela） - ![af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png](images/af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png) - r_offset - 对于可重定位文件来说，r_offset 是从节的起始位置到需要应用重定位操作的存储单元的字节偏移量。换句话说，它指示了在节内需要进行重定位的位置 - 对于可执行文件或共享对象来说，表示需要进行重定位的存储单元的虚拟地址 - r_info - 指出在符号表中需要重定位的 index 和重定位的类型 - 可以用 ELF[32|64]_R_SYM 或这 ELF[32|64]_R_TYPE 来提取 - ![9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png](images/9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png) - r_addend - 一个常量 - Dynamic tags（Dyn） - ![d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png](images/d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png) - d_tag - 控制 d_un 字段的解释 - 可能的值 ![可能的值](images/fd75d636321503dfd064930d35057b585b5ef1cd5e925fe091d22ef5126ff328.png) - d_val - 一个整数值 - d_ptr - 表示一个虚拟地址，其意义由 d_tag 决定 - _DYNAMIC - 存储在 .dynamic 节中的所有Elf[32|64]_Dyn 结构体 - .dynamic 节中包含这样的结构体 - Notes（Hhdr） - ![21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png](images/21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png) - n_namesz - name 的长度（包含空字节在内） - name 会立即跟在此 note 的后面 - n_descsz - 描述的长度 - 会立即更在 name 字段的后面 - n_type - 依赖于 name 字段 - 当 e_type = ET_CORE 时 ![当 e_type = ET_CORE 时](images/7e5e8df7aae0f661227f2f74038e1d7ac8b5ce211835808330d8e81016bfd776.png) - 当 n_name = GNU 时 ![当 n_name = GNU 时](images/565c91fcf464062050a332d28596daf882ad4bbd11ed9ecf284cec4558b04b3e.png) - 当其他情况 ![当其他情况](images/8556797256b181cdfd8d67f956e7d7e1d5743bb15b1d1819318cf6d0fdf794fc.png)">
+  <meta itemprop="wordCount" content="1115">
+
+<title>ELF（Executable and Linking Format） | Cline&#39;s Blog</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/">
+<link rel="stylesheet" href="/book.min.f33e2fcae268b3e38e7ce51bd3fc7e55dfb8a73923461855109e1b22515a3cf6.css" integrity="sha256-8z4vyuJos&#43;OOfOUb0/x&#43;Vd&#43;4pzkjRhhVEJ4bIlFaPPY=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.b3b1dff44933039d6756819b1a5cd68b668c8285eaf150d2481af3e3307ecb08.js" integrity="sha256-s7Hf9EkzA51nVoGbGlzWi2aMgoXq8VDSSBrz4zB&#43;ywg=" crossorigin="anonymous"></script>
+
+
+<link rel="alternate" type="application/rss+xml" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/index.xml" title="Cline's Blog" />
+
+  <link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+onload="renderMathInElement(document.body,{
+  delimiters: [
+    {left: '$$', right: '$$', display: true},
+    {left: '$', right: '$', display: false},
+    {left: '\\(', right: '\\)', display: false},
+    {left: '\\[', right: '\\]', display: true}
+  ]
+});"></script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/markmap-toolbar@0.18.12/dist/style.css">
+
+<script>
+  window.markmap = window.markmap || {};
+  window.markmap.autoLoader = Object.assign(
+    {},
+    window.markmap.autoLoader || {},
+    { manual: true }
+  );
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/markmap-autoloader@0.18.12"></script>
+<script>
+  (function () {
+    function convertMarkmapBlocks() {
+      var codeBlocks = document.querySelectorAll('pre > code.language-markmap');
+      codeBlocks.forEach(function (code) {
+        var pre = code.parentElement;
+        if (!pre || pre.dataset.markmap === 'converted') return;
+        var wrapper = document.createElement('div');
+        wrapper.className = 'markmap';
+        wrapper.textContent = code.textContent || '';
+        pre.dataset.markmap = 'converted';
+        pre.replaceWith(wrapper);
+      });
+    }
+
+    function renderMarkmaps() {
+      if (window.markmap &&
+          window.markmap.autoLoader &&
+          typeof window.markmap.autoLoader.renderAll === 'function') {
+        window.markmap.autoLoader.renderAll();
+      } else {
+        window.requestAnimationFrame(renderMarkmaps);
+      }
+    }
+
+    function initMarkmap() {
+      convertMarkmapBlocks();
+      renderMarkmaps();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initMarkmap);
+    } else {
+      initMarkmap();
+    }
+  })();
+</script>
+
+<style>
+pre > code.language-markmap {
+  display: none;
+}
+.markmap {
+  min-height: var(--markmap-min-height, 420px);
+}
+.markmap svg.markmap {
+  min-height: inherit;
+  width: 100%;
+  height: 100%;
+}
+.markmap img {
+  max-width: 420px;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+}
+svg.markmap text {
+  fill: var(--body-font-color, #e9ecef);
+}
+svg.markmap foreignObject,
+svg.markmap foreignObject div {
+  color: var(--body-font-color, #e9ecef) !important;
+  fill: var(--body-font-color, #e9ecef) !important;
+}
+svg.markmap .markmap-foreign {
+  color: var(--body-font-color, #e9ecef) !important;
+}
+</style>
+
+
+</head>
+<body dir="ltr" class="book-kind-section book-type-docs">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Cline&#39;s Blog</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c789560c5059a6ac73733d4781efdb32" class="toggle"  />
+    <label for="section-c789560c5059a6ac73733d4781efdb32" class="flex">
+      <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/" class="">
+        数据结构与算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-29655e2c0d4dc28f7de3eddc246b74a8" class="toggle"  />
+    <label for="section-29655e2c0d4dc28f7de3eddc246b74a8" class="flex">
+      <a role="button" class="">
+        算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-419514e3842fef1c4f9a7bd9fbafd85d" class="toggle"  />
+    <label for="section-419514e3842fef1c4f9a7bd9fbafd85d" class="flex">
+      <a role="button" class="">
+        排序算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E6%8F%92%E5%85%A5%E6%8E%92%E5%BA%8F/" class="">
+      插入排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E9%80%89%E6%8B%A9%E6%8E%92%E5%BA%8F/" class="">
+      选择排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%86%92%E6%B3%A1%E6%8E%92%E5%BA%8F/" class="">
+      冒泡排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BD%92%E5%B9%B6%E6%8E%92%E5%BA%8F/" class="">
+      归并排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%B8%8C%E5%B0%94%E6%8E%92%E5%BA%8F/" class="">
+      希尔排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%A0%86%E6%8E%92%E5%BA%8F/" class="">
+      堆排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BF%AB%E9%80%9F%E6%8E%92%E5%BA%8F/" class="">
+      快速排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f3a690d587b5154a4be0b506bfa14778" class="toggle"  />
+    <label for="section-f3a690d587b5154a4be0b506bfa14778" class="flex">
+      <a role="button" class="">
+        线性时间排序</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E6%A1%B6%E6%8E%92%E5%BA%8F/" class="">
+      桶排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E5%9F%BA%E6%95%B0radix%E6%8E%92%E5%BA%8F/" class="">
+      基数（radix）排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E8%AE%A1%E6%95%B0%E6%8E%92%E5%BA%8F/" class="">
+      计数排序</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-39c6304eb1347c5e42e2c312faa76fad" class="toggle"  />
+    <label for="section-39c6304eb1347c5e42e2c312faa76fad" class="flex">
+      <a role="button" class="">
+        相向双指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%80%9D%E8%B7%AF/" class="">
+      思路</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-25bd632a71f1ce8b9c8587551ad805ec" class="toggle"  />
+    <label for="section-25bd632a71f1ce8b9c8587551ad805ec" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      两数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%89%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      三数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9B%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      四数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%89%E6%95%88%E4%B8%89%E8%A7%92%E5%BD%A2%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      有效三角形的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E7%9B%9B%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AE%B9%E5%99%A8/" class="">
+      盛最多的容器</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7cff68568693e11a934104dd6a9a5b11" class="toggle"  />
+    <label for="section-7cff68568693e11a934104dd6a9a5b11" class="flex">
+      <a role="button" class="">
+        滑动窗口（同向双指针）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-46684423e97412e0903c158a1d94f904" class="toggle"  />
+    <label for="section-46684423e97412e0903c158a1d94f904" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%95%BF%E5%BA%A6%E6%9C%80%E5%B0%8F%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      长度最小的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%97%A0%E9%87%8D%E5%A4%8D%E5%AD%97%E7%AC%A6%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E4%B8%B2/" class="">
+      无重复字符的最长子串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B9%98%E7%A7%AF%E5%B0%8F%E4%BA%8E-k-%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      乘积小于 K 的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%9A-k-%E4%B8%AA%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      最多 K 个重复元素的最长子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%B0%86-x-%E5%87%8F%E5%88%B0-0-%E7%9A%84%E6%9C%80%E5%B0%8F%E6%93%8D%E4%BD%9C%E6%95%B0/" class="">
+      将 x 减到 0 的最小操作数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%89%BE%E5%88%B0%E6%9C%80%E9%95%BF%E7%9A%84%E5%8D%8A%E9%87%8D%E5%A4%8D%E5%AD%90%E5%AD%97%E7%AC%A6%E4%B8%B2/" class="">
+      找到最长的半重复子字符串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E8%BF%9E%E7%BB%AD1%E7%9A%84%E4%B8%AA%E6%95%B0-iii/" class="">
+      最大连续1的个数 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%B0%8F%E8%A6%86%E7%9B%96%E5%AD%90%E4%B8%B2/" class="">
+      最小覆盖子串</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="toggle"  />
+    <label for="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="flex">
+      <a role="button" class="">
+        二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8545dd97fc7810f9c1e523b997ba2621" class="toggle"  />
+    <label for="section-8545dd97fc7810f9c1e523b997ba2621" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-d512583c73d2adcde78f4617e9137916" class="toggle"  />
+    <label for="section-d512583c73d2adcde78f4617e9137916" class="flex">
+      <a role="button" class="">
+        二分答案</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/h-%E6%8C%87%E6%95%B0-ii/" class="">
+      H 指数 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E7%A4%BC%E7%9B%92%E7%9A%84%E6%9C%80%E5%A4%A7%E7%94%9C%E8%9C%9C%E5%BA%A6/" class="">
+      礼盒的最大甜蜜度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E6%9C%80%E5%B0%8F%E5%8C%96%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      最小化数组中的最大值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58170321de0a3085860e3f61a7961a70" class="toggle"  />
+    <label for="section-58170321de0a3085860e3f61a7961a70" class="flex">
+      <a role="button" class="">
+        无序数组的二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E5%B3%B0%E5%80%BC/" class="">
+      寻找峰值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%B0%8F%E5%80%BC/" class="">
+      寻找旋转排序数组中的最小值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%90%9C%E7%B4%A2%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84/" class="">
+      搜索旋转排序数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4022ccc4c97df067aededf2f151d55c7" class="toggle"  />
+    <label for="section-4022ccc4c97df067aededf2f151d55c7" class="flex">
+      <a role="button" class="">
+        链表相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ca2c340f1e8f85be2851d59cbe2968af" class="toggle"  />
+    <label for="section-ca2c340f1e8f85be2851d59cbe2968af" class="flex">
+      <a role="button" class="">
+        反转链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e720e505e3b8bf0dcf67564af0f66c46" class="toggle"  />
+    <label for="section-e720e505e3b8bf0dcf67564af0f66c46" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      反转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E7%9B%B8%E5%8A%A0-ii/" class="">
+      两数相加 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8-ii/" class="">
+      反转链表 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/k-%E4%B8%AA%E4%B8%80%E7%BB%84%E7%BF%BB%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      K 个一组翻转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-1fbd5fb984c80296ba8aa709d5af148c" class="toggle"  />
+    <label for="section-1fbd5fb984c80296ba8aa709d5af148c" class="flex">
+      <a role="button" class="">
+        快慢指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7b3d808bbed524a213eb9ba13b022bdc" class="toggle"  />
+    <label for="section-7b3d808bbed524a213eb9ba13b022bdc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%87%8D%E6%8E%92%E9%93%BE%E8%A1%A8/" class="">
+      重排链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9E%E6%96%87%E9%93%BE%E8%A1%A8/" class="">
+      回文链表</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-495d8f706b49ec63ca54e87a2bca785c" class="toggle"  />
+    <label for="section-495d8f706b49ec63ca54e87a2bca785c" class="flex">
+      <a role="button" class="">
+        前后指针 AND 删除链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88%E9%A2%98%E7%9B%AE%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E7%9A%84%E5%80%92%E6%95%B0%E7%AC%AC-n-%E4%B8%AA%E8%8A%82%E7%82%B9/" class="">
+      前后指针（题目：删除链表的倒数第 N 个节点）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E8%8A%82%E7%82%B9/" class="">
+      删除链表中的节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0/" class="">
+      删除排序链表中的重复元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0-ii/" class="">
+      删除排序链表中的重复元素 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E4%BB%8E%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%A7%BB%E9%99%A4%E8%8A%82%E7%82%B9/" class="">
+      从链表中移除节点</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-02de419e11af9e5b56531aec52f5d995" class="toggle"  />
+    <label for="section-02de419e11af9e5b56531aec52f5d995" class="flex">
+      <a role="button" class="">
+        二叉树相关算法（递归）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E9%80%92%E5%BD%92/" class="">
+      递归</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c892f149296fed7225535d4aff843554" class="toggle"  />
+    <label for="section-c892f149296fed7225535d4aff843554" class="flex">
+      <a role="button" class="">
+        普通二叉树</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="toggle"  />
+    <label for="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E6%B7%B1%E5%BA%A6/" class="">
+      二叉树的最大深度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%9B%B8%E5%90%8C%E7%9A%84%E6%A0%91/" class="">
+      相同的树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%AF%B9%E7%A7%B0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      对称二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%B9%B3%E8%A1%A1%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      平衡二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%8F%B3%E8%A7%86%E5%9B%BE/" class="">
+      二叉树的右视图</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%B7%AF%E5%BE%84%E6%80%BB%E5%92%8C/" class="">
+      路径总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%9E%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的垂序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%BF%BB%E8%BD%AC%E7%AD%89%E4%BB%B7%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      翻转等价二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%87%BA%E7%8E%B0%E6%AC%A1%E6%95%B0%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AD%90%E6%A0%91%E5%85%83%E7%B4%A0%E5%92%8C/" class="">
+      出现次数最多的子树元素和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%8A%82%E7%82%B9%E4%B8%8E%E5%85%B6%E7%A5%96%E5%85%88%E4%B9%8B%E9%97%B4%E7%9A%84%E6%9C%80%E5%A4%A7%E5%B7%AE%E5%80%BC/" class="">
+      节点与其祖先之间的最大差值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E5%88%B0%E5%8F%B6%E8%B7%AF%E5%BE%84%E4%B8%8A%E7%9A%84%E4%B8%8D%E8%B6%B3%E8%8A%82%E7%82%B9/" class="">
+      根到叶路径上的不足节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E5%89%8D%E5%BA%8F%E4%B8%8E%E4%B8%AD%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从前序与中序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%B8%AD%E5%BA%8F%E4%B8%8E%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从中序与后序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E6%8D%AE%E5%89%8D%E5%BA%8F%E5%92%8C%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      根据前序和后序遍历构造二叉树</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7f7d57604733c76ae7c772a133e65d87" class="toggle"  />
+    <label for="section-7f7d57604733c76ae7c772a133e65d87" class="flex">
+      <a role="button" class="">
+        二叉搜索树（DFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91/" class="">
+      二叉搜索树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="toggle"  />
+    <label for="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E8%8C%83%E5%9B%B4%E5%92%8C/" class="">
+      二叉搜索树的范围和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%9A%84%E4%BC%97%E6%95%B0/" class="">
+      二叉搜索树中的众数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%AC%AC-k-%E5%B0%8F%E7%9A%84%E5%85%83%E7%B4%A0/" class="">
+      二叉搜索树中第 K 小的元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E5%AD%90%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E9%94%AE%E5%80%BC%E5%92%8C/" class="">
+      二叉搜索子树的最大键值和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="toggle"  />
+    <label for="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="flex">
+      <a role="button" class="">
+        二叉树的最近公共祖先</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88lca/" class="">
+      最近公共祖先（LCA）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0445ad4c3202a3d467d0d55f36fe747c" class="toggle"  />
+    <label for="section-0445ad4c3202a3d467d0d55f36fe747c" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉搜索树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E6%B7%B1%E5%8F%B6%E8%8A%82%E7%82%B9%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      最深叶节点的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E5%88%B0%E5%8F%A6%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E6%AF%8F%E4%B8%80%E6%AD%A5%E7%9A%84%E6%96%B9%E5%90%91/" class="">
+      从二叉树一个节点到另一个节点每一步的方向</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2caa0ce10315b500312f9b254653502f" class="toggle"  />
+    <label for="section-2caa0ce10315b500312f9b254653502f" class="flex">
+      <a role="button" class="">
+        二叉树的层序遍历（BFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E5%B9%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%90%9C%E7%B4%A2bfs/" class="">
+      广度优先搜索（BFS）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0e234b52440f57738100513cbb7d3cff" class="toggle"  />
+    <label for="section-0e234b52440f57738100513cbb7d3cff" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的层序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E6%89%BE%E6%A0%91%E5%B7%A6%E4%B8%8B%E8%A7%92%E7%9A%84%E5%80%BC/" class="">
+      找树左下角的值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86-ii/" class="">
+      二叉树的层序遍历 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%A0%82%E5%85%84%E5%BC%9F%E8%8A%82%E7%82%B9-ii/" class="">
+      二叉树的堂兄弟节点 II</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33dc4bc01086298ece980137b06948ea" class="toggle"  />
+    <label for="section-33dc4bc01086298ece980137b06948ea" class="flex">
+      <a role="button" class="">
+        回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E5%9B%9E%E6%BA%AF%E4%B8%8E-dfs/" class="">
+      回溯与 DFS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-adac7ade3f0612f174212695f818a57a" class="toggle"  />
+    <label for="section-adac7ade3f0612f174212695f818a57a" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ed707be896060952f77fdec3d8eceefa" class="toggle"  />
+    <label for="section-ed707be896060952f77fdec3d8eceefa" class="flex">
+      <a role="button" class="">
+        子集型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%94%B5%E8%AF%9D%E5%8F%B7%E7%A0%81%E7%9A%84%E5%AD%97%E6%AF%8D%E7%BB%84%E5%90%88/" class="">
+      电话号码的字母组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%90%E9%9B%86/" class="">
+      子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2/" class="">
+      分割回文串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%97%E6%AF%8D%E5%A4%A7%E5%B0%8F%E5%86%99%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      字母大小写全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%B1%82%E4%B8%80%E4%B8%AA%E6%95%B4%E6%95%B0%E7%9A%84%E6%83%A9%E7%BD%9A%E6%95%B0/" class="">
+      求一个整数的惩罚数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%B4%AF%E5%8A%A0%E6%95%B0/" class="">
+      累加数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%A4%8D%E5%8E%9F-ip-%E5%9C%B0%E5%9D%80/" class="">
+      复原 IP 地址</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ab12b2734b151edb068c31a566d5f446" class="toggle"  />
+    <label for="section-ab12b2734b151edb068c31a566d5f446" class="flex">
+      <a role="button" class="">
+        组合型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88/" class="">
+      组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-iii/" class="">
+      组合总和 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C/" class="">
+      组合总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%8B%AC%E5%8F%B7%E7%94%9F%E6%88%90/" class="">
+      括号生成</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%A0%E9%99%A4%E6%97%A0%E6%95%88%E7%9A%84%E6%8B%AC%E5%8F%B7/" class="">
+      删除无效的括号</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7dcc6f8123f149f0dac855d495b8af04" class="toggle"  />
+    <label for="section-7dcc6f8123f149f0dac855d495b8af04" class="flex">
+      <a role="button" class="">
+        排列型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/n-%E7%9A%87%E5%90%8E/" class="">
+      N 皇后</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9e4293e29b763695de1a8e6980cf3e7b" class="toggle"  />
+    <label for="section-9e4293e29b763695de1a8e6980cf3e7b" class="flex">
+      <a role="button" class="">
+        动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BB%8E%E5%9B%9E%E6%BA%AF%E5%88%B0%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/" class="">
+      从回溯到动态规划</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/" class="">
+      0-1 背包 AND 完全背包</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB/" class="">
+      最长公共子序列 AND 编辑距离</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis/" class="">
+      最长递增子序列 LIS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/" class="">
+      状态机 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%8C%BA%E9%97%B4-dp/" class="">
+      区间 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp---%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/" class="">
+      树形 DP - 树的直径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/" class="">
+      树形 DP-树的最大独立集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%9C%80%E5%B0%8F%E6%94%AF%E9%85%8D%E9%9B%86/" class="">
+      树形 DP-最小支配集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-01fa7daab18a844ddd2876f22acaca64" class="toggle"  />
+    <label for="section-01fa7daab18a844ddd2876f22acaca64" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e8062004230dad0a4a28d2345ff09279" class="toggle"  />
+    <label for="section-e8062004230dad0a4a28d2345ff09279" class="flex">
+      <a role="button" class="">
+        入门动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BD%BF%E7%94%A8%E6%9C%80%E5%B0%8F%E8%8A%B1%E8%B4%B9%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      使用最小花费爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-/" class="">
+      组合总和 Ⅳ</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%9F%E8%AE%A1%E6%9E%84%E9%80%A0%E5%A5%BD%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E6%96%B9%E6%A1%88%E6%95%B0/" class="">
+      统计构造好字符串的方案数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%88%A0%E9%99%A4%E5%B9%B6%E8%8E%B7%E5%BE%97%E7%82%B9%E6%95%B0%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      删除并获得点数（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%89%93%E5%AE%B6%E5%8A%AB%E8%88%8D-ii/" class="">
+      打家劫舍 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8F%A0%E5%AE%9D%E7%9A%84%E6%9C%80%E9%AB%98%E4%BB%B7%E5%80%BC/" class="">
+      珠宝的最高价值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-dc70cd90739dd13d12cbdae6edb099bb" class="toggle"  />
+    <label for="section-dc70cd90739dd13d12cbdae6edb099bb" class="flex">
+      <a role="button" class="">
+        0-1 背包 AND 完全背包</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E9%9B%B6%E9%92%B1%E5%85%91%E6%8D%A2/" class="">
+      零钱兑换</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%92%8C%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%80%BC%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E9%95%BF%E5%BA%A6/" class="">
+      和为目标值的最长子序列的长度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%88%86%E5%89%B2%E7%AD%89%E5%92%8C%E5%AD%90%E9%9B%86/" class="">
+      分割等和子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%AE%8C%E5%85%A8%E5%B9%B3%E6%96%B9%E6%95%B0/" class="">
+      完全平方数</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="toggle"  />
+    <label for="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="flex">
+      <a role="button" class="">
+        最长公共子序列 AND 编辑距离类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E5%88%A0%E9%99%A4%E6%93%8D%E4%BD%9C/" class="">
+      两个字符串的删除操作</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BA%A4%E9%94%99%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8D%E8%A6%81/" class="">
+      交错字符串（重要）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E6%9C%80%E5%A4%A7%E7%82%B9%E7%A7%AF/" class="">
+      两个子序列的最大点积</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E7%9F%AD%E5%85%AC%E5%85%B1%E8%B6%85%E5%BA%8F%E5%88%97%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      最短公共超序列（值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ce46403e5fa0345d842e661b93f14812" class="toggle"  />
+    <label for="section-ce46403e5fa0345d842e661b93f14812" class="flex">
+      <a role="button" class="">
+        最长递增子序列 LIS 类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%BE%97%E5%88%B0%E5%B1%B1%E5%BD%A2%E6%95%B0%E7%BB%84%E7%9A%84%E6%9C%80%E5%B0%91%E5%88%A0%E9%99%A4%E6%AC%A1%E6%95%B0%E9%87%8D%E8%A6%81/" class="">
+      得到山形数组的最少删除次数(重要)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%89%BE%E5%87%BA%E5%88%B0%E6%AF%8F%E4%B8%AA%E4%BD%8D%E7%BD%AE%E4%B8%BA%E6%AD%A2%E6%9C%80%E9%95%BF%E7%9A%84%E6%9C%89%E6%95%88%E9%9A%9C%E7%A2%8D%E8%B5%9B%E8%B7%91%E8%B7%AF%E7%BA%BF/" class="">
+      找出到每个位置为止最长的有效障碍赛跑路线</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      最长递增子序列的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%97%A0%E7%9F%9B%E7%9B%BE%E7%9A%84%E6%9C%80%E4%BD%B3%E7%90%83%E9%98%9F/" class="">
+      无矛盾的最佳球队</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BF%84%E7%BD%97%E6%96%AF%E5%A5%97%E5%A8%83%E4%BF%A1%E5%B0%81%E9%97%AE%E9%A2%98%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      俄罗斯套娃信封问题（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BD%BF%E6%95%B0%E7%BB%84%E4%B8%A5%E6%A0%BC%E9%80%92%E5%A2%9E/" class="">
+      使数组严格递增</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-fccad940121bb43b0e06d0db503f6246" class="toggle"  />
+    <label for="section-fccad940121bb43b0e06d0db503f6246" class="flex">
+      <a role="button" class="">
+        状态机 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E5%86%B7%E5%86%BB%E6%9C%9F/" class="">
+      买卖股票的最佳时机含冷冻期</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA-iv/" class="">
+      买卖股票的最佳时机 IV</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA/" class="">
+      买卖股票的最佳时机</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E6%89%8B%E7%BB%AD%E8%B4%B9/" class="">
+      买卖股票的最佳时机含手续费</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E8%AE%BF%E9%97%AE%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E4%BD%8D%E7%BD%AE%E4%BD%BF%E5%88%86%E6%95%B0%E6%9C%80%E5%A4%A7/" class="">
+      访问数组中的位置使分数最大</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E6%9C%80%E5%A4%A7%E5%AD%90%E5%BA%8F%E5%88%97%E4%BA%A4%E6%9B%BF%E5%92%8C/" class="">
+      最大子序列交替和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-70d3ee54f6e4356aa71562246a07aaac" class="toggle"  />
+    <label for="section-70d3ee54f6e4356aa71562246a07aaac" class="flex">
+      <a role="button" class="">
+        区间 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%A4%9A%E8%BE%B9%E5%BD%A2%E4%B8%89%E8%A7%92%E5%89%96%E5%88%86%E7%9A%84%E6%9C%80%E4%BD%8E%E5%BE%97%E5%88%86/" class="">
+      多边形三角剖分的最低得分</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%8C%9C%E6%95%B0%E5%AD%97%E5%A4%A7%E5%B0%8F-ii/" class="">
+      猜数字大小 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2-ii/" class="">
+      分割回文串 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%9B%B8%E5%90%8C%E5%88%86%E6%95%B0%E7%9A%84%E6%9C%80%E5%A4%A7%E6%93%8D%E4%BD%9C%E6%95%B0%E7%9B%AE-ii/" class="">
+      相同分数的最大操作数目 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E8%AE%A9%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%88%90%E4%B8%BA%E5%9B%9E%E6%96%87%E4%B8%B2%E7%9A%84%E6%9C%80%E5%B0%91%E6%8F%92%E5%85%A5%E6%AC%A1%E6%95%B0/" class="">
+      让字符串成为回文串的最少插入次数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%90%88%E5%B9%B6%E7%9F%B3%E5%A4%B4%E7%9A%84%E6%9C%80%E4%BD%8E%E6%88%90%E6%9C%AC%E9%9A%BE%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      合并石头的最低成本（难，值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ec658d2e1ef9275f5d837f463cdb077" class="toggle"  />
+    <label for="section-9ec658d2e1ef9275f5d837f463cdb077" class="flex">
+      <a role="button" class="">
+        树形 DP- 树的直径</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E8%B7%AF%E5%BE%84%E5%92%8C/" class="">
+      二叉树中的最大路径和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E7%9B%B8%E9%82%BB%E5%AD%97%E7%AC%A6%E4%B8%8D%E5%90%8C%E7%9A%84%E6%9C%80%E9%95%BF%E8%B7%AF%E5%BE%84/" class="">
+      相邻字符不同的最长路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E6%9C%80%E9%95%BF%E5%90%8C%E5%80%BC%E8%B7%AF%E5%BE%84/" class="">
+      最长同值路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E5%90%88%E5%B9%B6%E4%B8%A4%E6%A3%B5%E6%A0%91%E5%90%8E%E7%9A%84%E6%9C%80%E5%B0%8F%E7%9B%B4%E5%BE%84/" class="">
+      合并两棵树后的最小直径</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8f0d35664b606755b1e7f4419a8dd662" class="toggle"  />
+    <label for="section-8f0d35664b606755b1e7f4419a8dd662" class="flex">
+      <a role="button" class="">
+        树形 DP-树的最大独立集</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/t-%E7%A7%92%E5%90%8E%E9%9D%92%E8%9B%99%E7%9A%84%E4%BD%8D%E7%BD%AE/" class="">
+      T 秒后青蛙的位置</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2457772d3a289da076b5a9afdafedcac" class="toggle"  />
+    <label for="section-2457772d3a289da076b5a9afdafedcac" class="flex">
+      <a role="button" class="">
+        单调栈</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-bb469a85d2a25597d7835e970b2b7ebc" class="toggle"  />
+    <label for="section-bb469a85d2a25597d7835e970b2b7ebc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9F%B1%E7%8A%B6%E5%9B%BE%E4%B8%AD%E6%9C%80%E5%A4%A7%E7%9A%84%E7%9F%A9%E5%BD%A2/" class="">
+      柱状图中最大的矩形</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E7%9F%A9%E5%BD%A2/" class="">
+      最大矩形</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-67968def31920fdf8c13945b55dc3f23" class="toggle"  />
+    <label for="section-67968def31920fdf8c13945b55dc3f23" class="flex">
+      <a role="button" class="">
+        单调队列</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c81c8a7f2049c5a5ec3c624ccff27970" class="toggle"  />
+    <label for="section-c81c8a7f2049c5a5ec3c624ccff27970" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E7%BB%9D%E5%AF%B9%E5%B7%AE%E4%B8%8D%E8%B6%85%E8%BF%87%E9%99%90%E5%88%B6%E7%9A%84%E6%9C%80%E9%95%BF%E8%BF%9E%E7%BB%AD%E5%AD%90%E6%95%B0%E7%BB%84%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      绝对差不超过限制的最长连续子数组（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E6%BB%A1%E8%B6%B3%E4%B8%8D%E7%AD%89%E5%BC%8F%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      满足不等式的最大值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E5%92%8C%E8%87%B3%E5%B0%91%E4%B8%BA-k-%E7%9A%84%E6%9C%80%E7%9F%AD%E5%AD%90%E6%95%B0%E7%BB%84%E9%87%8D%E8%A6%81/" class="">
+      和至少为 K 的最短子数组（重要）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-11be611fe899b046c5d5616ecb8063f7" class="toggle"  />
+    <label for="section-11be611fe899b046c5d5616ecb8063f7" class="flex">
+      <a role="button" class="">
+        图论相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="toggle"  />
+    <label for="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="flex">
+      <a role="button" class="">
+        数据结构</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b-%E6%A0%91/" class="">
+      B 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b&#43;-%E6%A0%91/" class="">
+      B&#43; 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/lru-%E9%93%BE%E8%A1%A8/" class="">
+      LRU 链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B9%B6%E6%9F%A5%E9%9B%86/" class="">
+      并查集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33c92e072ed787a6b8d68b4cb71fa090" class="toggle"  />
+    <label for="section-33c92e072ed787a6b8d68b4cb71fa090" class="flex">
+      <a role="button" class="">
+        差分数组</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="toggle"  />
+    <label for="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E9%A2%98%E5%8D%95/%E6%8B%BC%E8%BD%A6/" class="">
+      拼车</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="toggle" checked />
+    <label for="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="flex">
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/" class="">
+        思维导图</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/" class="">
+      DRM（Direct Redering Manager）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/" class="active">
+      ELF（Executable and Linking Format）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/io-%E5%A4%9A%E8%B7%AF%E5%A4%8D%E7%94%A8/" class="">
+      IO 多路复用</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ipc/" class="">
+      IPC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/jvm/" class="">
+      JVM</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/kafka/" class="">
+      Kafka</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/linux-namespace/" class="">
+      Linux Namespace</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/mysql/" class="">
+      MySQL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ooda%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%88%86%E6%9E%90/" class="">
+      OODA面向对象程序设计与分析</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/rust-macro/" class="">
+      RUST Macro</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/redis/" class="">
+      Redis</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/unix-%E6%97%B6%E9%97%B4/" class="">
+      UNIX 时间</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/cgroupv2/" class="">
+      cgroupV2</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/" class="">
+      信号</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E6%81%AF%E7%9A%84%E8%A1%A8%E7%A4%BA%E5%92%8C%E5%A4%84%E7%90%86/" class="">
+      信息的表示和处理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B/" class="">
+      守护进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F/" class="">
+      操作系统</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/" class="">
+      数据结构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%96%87%E4%BB%B6-io/" class="">
+      文件 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%8E%B0%E4%BB%A3%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B/" class="">
+      现代软件工程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%A8%8B%E5%BA%8F%E7%9A%84%E6%9C%BA%E5%99%A8%E7%BA%A7%E8%A1%A8%E7%A4%BA/" class="">
+      程序的机器级表示</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/" class="">
+      线程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%99%9A%E6%8B%9F%E5%86%85%E5%AD%98vm/" class="">
+      虚拟内存（VM）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86/" class="">
+      计算机组成原理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C-%E8%80%83%E7%A0%94/" class="">
+      计算机网络-考研</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C/" class="">
+      计算机网络</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%BE%E8%AE%A1%E6%A8%A1%E5%BC%8F/" class="">
+      设计模式</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%BF%9B%E7%A8%8B/" class="">
+      进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%93%BE%E6%8E%A5/" class="">
+      链接</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%AB%98%E7%BA%A7-io/" class="">
+      高级 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>ELF（Executable and Linking Format）</h3>
+
+  <label for="toc-control">
+    
+  </label>
+</div>
+
+
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><pre tabindex="0"><code class="language-markmap" data-lang="markmap">---
+markmap:
+  initialExpandLevel: 2
+  spacingVertical: 30
+  spacingHorizontal: 180
+---
+
+# ELF（Executable and Linking Format）
+- ELF header(Ehdr)
+  - ![f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png](images/f9dd702bd48a1259498af4d7657c0eaf3b041074a093c2c3e2b4746d58d2934c.png)
+    - e_ident
+      - 前 4 个字节是固定的
+        - ![5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png](images/5feb7f16d812fa8ca3be54e94e1a58d79f3a03b6d827cf473fdb841a9aa494c3.png)
+      - 第 5 个字节指示使用何种架构
+        - ![9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png](images/9d6ee5f92521a15ed0a7e7f8b1a17620614e1b2afbac8d08acb68420927a0600.png)
+      - 第 6 字节指示数据的大小端和编码方式
+        - ![3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png](images/3dbbafeadefc41ac7ca41a559b2190afa2f13fe3b2115991d6f82c959eab63cb.png)
+      - 第 7 字节指示 ELF 文件的版本
+        - ![fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png](images/fce6b7b4a9304aca4033228263607a25e5f62158336be92b2b707cae3acbeadf.png)
+      - 第 8 字节指示 ELF 文件适用的操作系统和 ABI
+        - ![7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png](images/7cc1567c0e84743afbb71a7598c2d7fda5e86f3a4d4d3e6258367cfbcccb2581.png)
+      - 第 9 字节指示 ABI 版本
+        - 依赖于 EI_OSABI
+        - 可以使用 0 来填充此字段
+      - 第 10 字节是 padding 的开始
+        - 填充为 0
+        - 保留的字节
+    - e_type
+      - 对象文件的类型 ![对象文件的类型](images/cd22b6e9227d31535750e3d0344fb80a0ac9613d446292f8845421b913b52b87.png)
+    - e_machine
+      - 要求的架构 ![要求的架构](images/ea86036c68ed898246a34d05b03f34550e8787ddacb93b2174f849696d20d7b0.png)
+    - e_version
+      - ELF 文件的版本 ![ELF 文件的版本](images/6f84711b4e2f8d490f1a3169be375d70b960c89bca2a54e318e7f3870e0b2c5b.png)
+    - e_entry
+      - 表示系统首次将控制权移交的虚拟地址，从此地址进程开始执行。如果文件没有关联的入口点，该字段的值将为零
+    - e_phoff
+      - 程序头部表（program header table）在 ELF 文件中的偏移量（单位是字节）
+    - e_shoff
+      - section header table 在文件中的偏移量
+    - e_flags
+      - 处理器特定的 flag
+      - 以 EF_&amp;lt;machine_flag&amp;gt; 宏定义
+        - 目前还没有
+    - e_ehsize
+      - elf header size
+    - e_phentsize
+      - 在 program header table 中的每一项（entry）的大小
+    - e_phnum
+      - 在 program header table 中有多少项
+      - 如果大于或等于 PN_XNUM（0xffff），此字段的值为 0xffff。此时，真实的项数位于 sh_info（section header table） 中
+    - e_shentsize
+      - section header table 中的每一项的大小
+    - e_shnum
+      - 在 section header table 中有多少项
+      - 如果大于等于 SHN_LORESERVE（0xff00），此时， e_shnum = 0，且真实的项数位于 sh_size 中
+    - e_shstrndx
+      - 在 section header table 中 name string table 的 index
+      - 如果没有 name string table，那么，此字段为 SHN_UNDEF
+      - 如果 index 大于 SHN_LORESERVE，则 e_shstrndx = SHN_XINDEX(0xffff)，并且真实的 index 在 sh_link 中
+- Program header（Phdr）
+  - ![fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png](images/fc92c10ad9d2b700131e944ad371865f553501987e891796ffbfa795478d70a3.png)
+    - 每个 Phdr 描述一个段或者系统需要的其他信息
+    - p_type
+      - 段的类型
+        - PT_NULL
+          - 这个段没有被定义，其他字段是未定义的
+          - 让 Program header 忽略这个 entry
+        - PT_LOAD
+          - 可装载（load）由 p_filesz 和 p_memsz 指定的段
+          - 如果 p_memsz 大于 p_filesz，内存中多出来的部分将被填充为 0，并位于段的初始化数据之后
+          - p_filesz 不能大于 p_memsz
+          - 程序头表中的 PT_LOAD 段条目会按照 p_vaddr（虚拟地址）字段升序排列
+        - PT_DYNAMIC
+          - 描述动态链接的相关信息的段
+        - PT_INTERP
+          - 指定用于调用解释器的一个以 null 结尾的路径名的位置和大小
+          - 此段类型仅对可执行文件有意义（尽管它也可能出现在共享对象中）
+          - 在一个文件中，它不能出现超过一次
+          - 如果存在 PT_INTERP 段，它必须位于任何可加载段之前
+        - PT_NOTE
+          - 表示一个存储注释信息的段
+          - 注释信息位于（ElfN_Nhdr）中
+        - PT_SHLIB
+          - 保留
+        - PT_PHDR
+          - 指示了程序头部表在文件中的位置以及在程序运行时内存中的位置
+          - 在一个 ELF 文件中，PT_PHDR 类型的段只能出现一次。这意味着每个 ELF 文件只能有一个 PT_PHDR 段来描述程序头表
+          - PT_PHDR 类型的段仅在程序头表作为程序内存映像的一部分时才会存在。如果程序头表不在内存映像中，就不会有 PT_PHDR 类型的段
+          - 如果文件中存在 PT_PHDR 段，它必须位于所有可加载段（PT_LOAD 类型的段）之前。这确保了在程序加载时，程序头表信息可以在加载其他段之前被正确处理
+        - PT_LOPROC 和 PT_HIPROC
+          - [PT_LOPROC, PT_HIPROC] 范围的值用来保留给特定处理器或平台的自定义段类型
+        - PT_GNU_STACK
+          - 被 linux 内核使用来控制栈的状态（通过 p_flags）
+    - p_offset
+      - 此段在文件中的偏移量
+    - p_vaddr
+      - 此段在虚拟内存中的地址
+    - p_paddr
+      - 在某些系统中，物理地址是有意义的，因此 p_paddr 字段用于指定段在物理内存中的实际地址。这对于一些特殊的硬件系统或者需要直接操作物理内存的情况可能是有用的
+      - 在 BSD 系统中，这个字段不被使用，必须被设置为零
+    - p_filesz
+      - 该段在文件中的大小
+    - p_memsz
+      - 该段在内存中的大小
+    - p_flags
+      - ![6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png](images/6c42a8dbac4af81f993bbf7dd3215ae74c321fdaa5f04f354477c3eafd482a16.png)
+- Section header(Shdr)
+  - ![129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png](images/129d041b94dc94305d936a0633d3eabb807596cfd3cc6e0685463b7210b01091.png)
+    - sh_name
+      - 该节的名字
+      - 是 string table section 的 index
+    - sh_type
+      - SHT_NULL
+        - 该 section 不生效
+      - SHT_PROGBITS
+        - 被程序所定义，只有对于该程序才有意义
+      - SHT_SYMTAB
+        - 该节含有 symbol table
+          - 包含一个完整的符号表，可能包含许多对动态链接不必要的符号，但是在静态链接过程中可能是有用的
+        - 通常，该节用于链接编辑（link editing），或者用于动态链接
+        - 除了 SHT_SYMTAB 节，一个对象文件还可以包含 SHT_DYNSYM 节，这是专门用于动态链接的符号表。SHT_DYNSYM 只包含动态链接时需要的符号，相比 SHT_SYMTAB 更加精简
+      - SHT_STRTAB
+        - 包含一个 string table
+        - 一个 ELF 文件可能包含多个这种类型的 section
+      - SHT_RELA
+        - 包含重定位条目（包含附加的加数（addends））
+          - Addends 是重定位条目中一个附加的数值，它与重定位类型一起使用，用于计算最终的地址或值
+        - 一个 ELF 文件可能包含多个这种类型的 section
+      - SHT_HASH
+        - 包含一个符号哈希表（symbol hash table）
+        - 对于一个参与动态链接的对象文件必须包含此节
+        - 一个 ELF 文件只能含有一个此节
+      - SHT_DYNAMIC
+        - 包含动态链接的相关信息
+        - 一个 ELF 文件只能含有一个此节
+      - SHT_NOTE
+        - 包含注解（注解即是ElfN_Nhdr 结构体）
+      - SHT_NOBITS
+        - 这种类型的节在文件中不占用空间，但在其他方面与 SHT_PROGBITS 类似
+        - 尽管该节不包含实际的字节数据，但其 sh_offset 成员仍包含该节的概念性文件偏移量
+      - SHT_REL
+        - 包含没有显式地指定 addends 的重定位条目
+        - 一个 ELF 文件可能包含多个这种类型的 section
+      - SHT_SHLIB
+        - 保留
+      - SHT_DYNSYM
+        - 包含用于动态链接的最少符号集合
+      - SHT_LOUSER 和 SHT_HIUSER
+        - [SHT_LOUSER, SHT_HIUSER] 是保留给应用程序使用的节类型
+      - SHT_LOPROC 和 SHT_HIPROC
+        - [SHT_LOPROC, SHT_HIPROC] 是保留给处理器使用的节类型
+    - sh_flags
+      - ![e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png](images/e6abee41b6d1c3c643df5187d15f7cab187c50445650168c7a1840f595c1fafc.png)
+    - sh_addr
+      - 如果此节出现在内存中，那么此字段表示此节在虚拟内存中的地址
+    - sh_offset
+      - 此节在文件中的偏移量
+      - 当 sh_type = SHT_NOBITS 时，表示在该文件中的概念偏移量
+    - sh_size
+      - 包含该节的大小
+    - sh_link
+      - 在节头部表中的索引
+      - 意义由节的类型所确定
+    - sh_info
+      - 是一个 extra 字段，其值取决于节的类型
+    - sh_addralign
+      - sh_addr 的对齐要求
+      - sh_addr mod sh_addralign 必须等于 0
+      - 只能是 2 的幂（0 或者 1 表示没有对齐要求）
+    - sh_entsize
+      - 有些节持有固定长度的 entry（例如符号表），此字段表示该 entry 的大小。如果没有持有固定长度的 entry，则为 0
+  - sections
+    - .bss
+      - 存储未初始化的数据
+      - 当程序进行初始化的时候会将此节的内容初始化为 0
+      - 此节的类型为 SHT_NOBITS
+    - .comment
+      - 存储版本控制信息
+      - 此节的各类型为 SHT_PROGBITS
+    - .ctors
+      - 存储已初始化指针，该初始化指针指向一个 C++ 的构造函数
+      - 此节的类型为 SHT_PROGBITS
+    - .data
+      - 存储已初始化的数据
+      - 此节的类型为 SHT_PROGBITS
+    - .data1
+      - 同 .data
+    - .debug
+      - 存储编译器生成的符号调试信息，内容是未指定的
+      - 类型为 SHT_PROGBITS
+    - .dtors
+      - 存储已初始化的指针，指向一个 C++ 的解构函数
+    - .dynamic
+      - 存储动态链接信息
+      - 此节的类型为 SHT_DYNAMIC
+    - .dynstr
+      - 存储动态链接所需要的字符串
+      - 此节的类型为 SHT_STRTAB
+    - .dynsym
+      - 存储动态链接的符号表
+      - 此节的类型为 SHT_DYNSYM
+    - .fini
+      - 存储可执行的指令，这些指令用于执行清理操作或释放资源。当程序正常退出时，系统会安排执行此节中的代码
+    - .gnu.version
+      - 存储版本符号表（version symbol table），即一个 ElfN_Half 结构的数组
+      - 此节的类型为 SHT_GNU_versym
+    - .gnu.version.d
+      - 存储版本符号表的定义，是 ElfN_Verdef 结构体的数组
+      - 类型为 SHT_GNU_verdef
+    - .gnu.version_r
+      - 存储版本符号需要的元素，是 ElfN_Verneed 结构体的数组
+      - 类型为 SHT_GNU_versym
+    - .got
+      - 存储全局偏移量表（global offset table）
+      - type = SHT_PROGBITS
+    - .hash
+      - 存储符号哈希表（symbol hash table）
+      - type = SHT_HASH
+    - .init
+      - 存储可执行的指令。当一个程序开始运行之前，系统先执行这一节的指令
+      - type = SHT_PROGBITS
+    - .interp
+      - 包含程序解释器的路径名
+      - 如果文件有一个包含该节的可加载段，那么该节的属性会包含 SHF_ALLOC 位（表示该节会被分配到内存中）。如果没有包含，SHF_ALLOC 位将被关闭
+      - 该节的类型为 SHT_PROGBITS，表示它包含程序的实际数据
+    - .line
+      - 包含符号调试的行号信息，描述源代码和机器码之前的对应关系
+      - type = SHT_PROGBITS
+    - .note
+      - 各种各样的注释
+      - type = SHT_NOTE
+    - .note.ABI-tag
+      - 用于声明运行时 ELF 文件所使用的 ABI
+      - 可能包含操作系统的名字和其版本
+      - type = SHT_NOTE
+    - .note.gnu.build-id
+      - 存储一个唯一标识 ELF 文件内容的 ID
+      - 具有相同 Build ID 的不同文件应该包含相同的可执行内容
+      - 此节可以帮助验证和跟踪二进制文件的版本或内容一致性。可以通过 GNU 链接器（ld(1)）的 --build-id 选项来生成这个 ID
+      - type = SHT_NOTE
+    - .note.GNU-stack
+      - 用来声明 linux 对象文件的栈的属性
+      - 向 GNU 链接器表明该对象文件需要一个可执行的栈
+      - 此节的为一个属性是 SHF_EXECINSTR
+      - type = SHF_EXECINSTR
+    - .note.openbsd.ident
+      - OpenBSD 原生可执行文件通常包含此节来标识自己，这样在加载文件时，内核可以跳过任何兼容的 ELF 二进制仿真测试
+      - 作用是在加载 OpenBSD 原生可执行文件时，避免进行兼容性检查
+    - .plt
+      - 存储过程链接表 (Procedure Linkage Table)
+      - 主要用于保存动态链接过程中调用外部函数的跳转表，具体属性取决于处理器架构
+      - type = SHT_PROGBITS
+    - .relNAME
+      - 该节保存重定位信息。如果文件具有包含重定位的可加载段，则该节的属性将包含 SHF_ALLOC 位。否则，该位将被关闭。按照惯例，&#34;NAME&#34; 由重定位应用到的节提供。因此，针对 .text 节的重定位节通常会命名为 .rel.text
+      - type = SHT_REL
+    - .relaNAME
+      - 与 .relName 节一致，但是 type = SHT_RELA
+    - .rodata
+      - 存储只读数据
+      - type = SHT_PROGBITS
+    - .rodata1
+      - 同 .rodata
+    - .shstrtab
+      - 存储节的名字
+      - type = SHT_STRTAB
+    - .symtab
+      - 存储符号表
+      - type = SHT_SYMTAB
+    - .text
+      - 存储程序的可执行指令
+      - type = SHT_PROGBITS
+- String and Symbol tables
+  - symbol table ![symbol table](images/a69388d02c55fc4394c9af1f3a9d136470d4f494bfcccd0e017285d8eca4ad9b.png)
+    - st_name
+      - 在 symbol string table 中的一个 index
+      - 如果是 0，则表示没有名字
+    - st_value
+    - st_size
+      - symbol 的 size
+    - st_info
+      - STT_NOTYPE
+        - 符号类型未定义
+      - STT_OBJECT
+        - 符号和一个 data object 关联
+      - STT_FUNC
+      - STT_SECTION
+        - 和一个 section 相关联
+        - 主要用于重定位
+        - 绑定类型 (st_bind) 通常为 STB_LOCAL，这意味着这些符号具有局部绑定，仅在定义它们的模块或文件内有效
+      - STT_FILE
+        - 给出和此对象文件关联的源文件的名字
+        - 如果存在这种符号，它通常在文件的其他 STB_LOCAL 符号之前出现
+      - STT_LOPROC 和 STT_HIPORC
+      - STB_LOCAL
+        - 对于其他对象文件时不可见的符号
+      - STB_GLOBAL
+        - 全局符号
+      - STB_WEAK
+        - weak symbol 与全局符号类似，但是 weak symbol 的优先级较低
+      - STB_LOPROC 和 STB_HIPROC
+      - 这些宏可以用来打包或解包 st_info 字段 ![这些宏可以用来打包或解包 st_info 字段](images/0fbf24ee135c7ac435bed282debde44b91a59bf3530d936ea824c310e7cc8f56.png)
+    - st_other
+      - 用来定义 symbol 的可见性
+      - STV_DEFAULT
+        - 默认的符号可见性规则（symbol visibility rules）
+      - STV_INTERNAL
+      - STV_HIDDEN
+        - 符号在其他模块中是不可见的
+      - STV_PROTECTED
+        - 符号对于其他模块可见，但是在本地模块中对该符号的引用总是解析到本地符号而不会被外部模块的符号替代或覆盖
+    - st_shndex
+      - 表示符号关联的节的索引
+  - 字符串表
+    - 字符串表节保存以空字符 (\\0) 结尾的字符序列，通常称为字符串
+    - 目标文件使用这些字符串来表示符号和节的名称。可以通过索引字符串表节来引用字符串
+    - 第一个字节，即索引为 0 的位置，被定义为保存一个空字节 (&#39;\\0&#39;)。同样地，字符串表的最后一个字节也被定义为保存一个空字节，以确保所有字符串都以空字符结尾
+  - 符号表
+    - 存储定位和重定位程序的符号定义和引用的相关信息
+- relocation entries（rel &amp; rela）
+  - ![af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png](images/af398cad1fc02c4bd612fa41b88d26cf93aa4879d05541d37aa7a96749b524e9.png)
+    - r_offset
+      - 对于可重定位文件来说，r_offset 是从节的起始位置到需要应用重定位操作的存储单元的字节偏移量。换句话说，它指示了在节内需要进行重定位的位置
+      - 对于可执行文件或共享对象来说，表示需要进行重定位的存储单元的虚拟地址
+    - r_info
+      - 指出在符号表中需要重定位的 index 和重定位的类型
+      - 可以用 ELF[32|64]_R_SYM 或这 ELF[32|64]_R_TYPE 来提取
+  - ![9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png](images/9e74486266f56c7074e4ded8fbb3e20e9953d943cad862e4c111c5eb79f0780d.png)
+    - r_addend
+      - 一个常量
+- Dynamic tags（Dyn）
+  - ![d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png](images/d92d4c829f15c6f1b800bc2e9219b061ea09ab4477f0e4ce229c26c65b2bb687.png)
+    - d_tag
+      - 控制 d_un 字段的解释
+      - 可能的值 ![可能的值](images/fd75d636321503dfd064930d35057b585b5ef1cd5e925fe091d22ef5126ff328.png)
+    - d_val
+      - 一个整数值
+    - d_ptr
+      - 表示一个虚拟地址，其意义由 d_tag 决定
+    - _DYNAMIC
+      - 存储在 .dynamic 节中的所有Elf[32|64]_Dyn 结构体
+  - .dynamic 节中包含这样的结构体
+- Notes（Hhdr）
+  - ![21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png](images/21b5d030463cf2b5f413883bf1a7c75a72168a41a33e117a1591d2690ea5b056.png)
+    - n_namesz
+      - name 的长度（包含空字节在内）
+      - name 会立即跟在此 note 的后面
+    - n_descsz
+      - 描述的长度
+      - 会立即更在 name 字段的后面
+    - n_type
+      - 依赖于 name 字段
+      - 当 e_type = ET_CORE 时 ![当 e_type = ET_CORE 时](images/7e5e8df7aae0f661227f2f74038e1d7ac8b5ce211835808330d8e81016bfd776.png)
+      - 当 n_name = GNU 时 ![当 n_name = GNU 时](images/565c91fcf464062050a332d28596daf882ad4bbd11ed9ecf284cec4558b04b3e.png)
+      - 当其他情况 ![当其他情况](images/8556797256b181cdfd8d67f956e7d7e1d5743bb15b1d1819318cf6d0fdf794fc.png)</code></pre></article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>DRM（Direct Redering Manager）</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/io-%E5%A4%9A%E8%B7%AF%E5%A4%8D%E7%94%A8/" class="flex align-center">
+        <span>IO 多路复用</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

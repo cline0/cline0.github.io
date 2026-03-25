@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>快慢指针 on Cline&#39;s Blog</title>
+    <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/</link>
+    <description>Recent content in 快慢指针 on Cline&#39;s Blog</description>
+    <generator>Hugo</generator>
+    <language>zh_cn</language>
+    <atom:link href="https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>概述</title>
+      <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/</link>
+      <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+      <guid>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/</guid>
+      <description>&lt;p&gt;快慢指针是指，有 2 个指针，一个指针（fast 指针）走 2 步的同时，另一个指针（slow 指针）走 1 一步。&lt;/p&gt;&#xA;&lt;p&gt;快慢指针的用武之地主要有 2 个：&lt;/p&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;用于寻找数组、链表的中间节点&lt;/li&gt;&#xA;&lt;li&gt;用于确定链表是否有环&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;h2 id=&#34;确定中间节点&#34;&gt;确定中间节点&lt;a class=&#34;anchor&#34; href=&#34;#%e7%a1%ae%e5%ae%9a%e4%b8%ad%e9%97%b4%e8%8a%82%e7%82%b9&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;p&gt;此处所指的中间节点是指：&lt;/p&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;如果数组或者链表的长度是奇数，则就是最中间的那一个元素，且 fast.next 为空&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1732689691763-2392f706-76a5-4831-b781-69240fdf76fc.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;如果数组或者链表的长度是偶数，则是中间两个数的后面一个，且 fast 为空&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1732689850049-c00ebd26-77f2-4f23-8f9a-f9e8c036724b.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;h2 id=&#34;确定链表是否有环&#34;&gt;确定链表是否有环&lt;a class=&#34;anchor&#34; href=&#34;#%e7%a1%ae%e5%ae%9a%e9%93%be%e8%a1%a8%e6%98%af%e5%90%a6%e6%9c%89%e7%8e%af&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;p&gt;由于快指针相对于慢指针每次多走一步，那么，如果链表有环的话，快指针一定能与慢指针相遇：&lt;/p&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1732628300360-e11fa14a-ed9f-44ae-9fd5-5bcafe06682f.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;p&gt;而且我们断言，&lt;strong&gt;当 fast 与 slow 相遇的时候，slow 一定还没有在环中走完一圈&lt;/strong&gt;。&lt;/p&gt;&#xA;&lt;p&gt;证明：&lt;/p&gt;&#xA;&lt;p&gt;假设一种最坏的情况，slow 刚进入环的时候，fast 已经走完 n 圈，并刚好走到了 slow 的前面：&lt;/p&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1732628923670-39856f38-6fca-46d3-b536-46950fc22970.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;p&gt;假设环长为 n，根据相对速度，fast 在走 n - 1 &lt;strong&gt;次&lt;/strong&gt;就可以和 slow 相遇，那么很明显，当 fast 走了  n - 1 次的时候，slow 最多走了 n - 1 步，小于环长。故而 slow 一定还没有在环中走完一圈。&lt;/p&gt;&#xA;&lt;h3 id=&#34;确定环的入口点&#34;&gt;确定环的入口点&lt;a class=&#34;anchor&#34; href=&#34;#%e7%a1%ae%e5%ae%9a%e7%8e%af%e7%9a%84%e5%85%a5%e5%8f%a3%e7%82%b9&#34;&gt;#&lt;/a&gt;&lt;/h3&gt;&#xA;&lt;p&gt;假设：&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

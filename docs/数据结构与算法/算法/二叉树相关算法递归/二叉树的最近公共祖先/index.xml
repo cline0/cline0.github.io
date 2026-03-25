@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>二叉树的最近公共祖先 on Cline&#39;s Blog</title>
+    <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/</link>
+    <description>Recent content in 二叉树的最近公共祖先 on Cline&#39;s Blog</description>
+    <generator>Hugo</generator>
+    <language>zh_cn</language>
+    <atom:link href="https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>最近公共祖先（LCA）</title>
+      <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88lca/</link>
+      <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+      <guid>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88lca/</guid>
+      <description>&lt;p&gt;定义：&lt;/p&gt;&#xA;&lt;p&gt;对于同一颗树的两个不同的节点 p、q，它们的最近公共祖先是同时将 p 和 q 作为后代并且深度最深的节点。需要注意的是，p 和 q 可以自己当自己的祖先。&lt;/p&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1733378522202-a9cc3623-30d5-4a57-9fe0-7865d334835b.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;h2 id=&#34;寻找方法&#34;&gt;寻找方法&lt;a class=&#34;anchor&#34; href=&#34;#%e5%af%bb%e6%89%be%e6%96%b9%e6%b3%95&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;p&gt;可以在递归遍历的时候，“归”的过程中判断左右子树是否找到。&lt;/p&gt;&#xA;&lt;p&gt;在递的过程中，判断当前节点是否是 p 和 q。如果是，就不再继续递归，而是提前返回找到了这一信号。&lt;/p&gt;&#xA;&lt;p&gt;我们看归的 3 中情况：&lt;/p&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;只有左子树找到：说明当前节点要么不是 p 和 q 的公共祖先，要么不是当前节点不是 p 和 q 的最近公共祖先，只需返回左子树找到了的信号&lt;/li&gt;&#xA;&lt;li&gt;只有右子树找到：和上面一样，只需返回右子树找到了的信号&lt;/li&gt;&#xA;&lt;li&gt;左右子树都找到了：由于“归”的过程是自底向上的，所以，此根节点就是 p 和 q 的最近公共祖先&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1733379505225-d1fc8714-1c1d-475c-9277-8a5a91674dbb.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;p&gt;再看递的 2 中情况：&lt;/p&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;当前根节点就是 p 或者 q：看左右子树中是否找到，如果有，则此节点就是最近公共祖先&lt;/li&gt;&#xA;&lt;li&gt;当前根节点不是 p 或者 q：继续递归，直至遇到空节点&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;p&gt;由于当前节点无论是否是 p 或 q，我们都需要遍历左右子树，所以，我们可以使用后序遍历。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

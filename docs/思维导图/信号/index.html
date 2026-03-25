@@ -1,0 +1,4539 @@
+<!DOCTYPE html>
+<html lang="zh_cn" dir="ltr">
+<head>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # 信号 - 概述 - 信号大全 ![信号大全](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png) - 信号是软件中断 - 信号提供了一种处理异步事件的方法 - 例如，终端用户键入中断键，会通过信号机制停止一个程序，或及早终止管道中的下一个程序。 - 信号都有一个名字，有3个字符 SIG 开头。在头文件 &amp;lt;signal.h&amp;gt; 中，信号名都被定义为正整数常量（信号编号） - 不存在编号为 0 的信号，kill 函数对信号编号 0 有特殊的应用 - 进程不能简单地通过测试某个变量来判断是否发生了信号，而是必须告诉内核：在此信号发生时，请执行xx操作 - 在某个信号出现是，可以告诉内核按 3 中方式之一对其进行处理，称为信号处理或信号动作 - 忽略此信号 - 绝大多数信号都可以按照这种方式进行处理，但是除了 SIGKILL 和 SIGSTOP。因为这两种信号想内核和超级用户提供了终止进程的可靠方法 - 如果忽略某些由硬件异常产生的信号（如非法内存引用或除以0），则进程的运行行为是未定义的。 - 捕捉信号 - 为了做到这一点，要通知内核在某种信号发生时，调用一个用户函数。在用户函数中，可执行用户希望对这种事件进行的处理。 - 不能捕捉 SIGKILL 和 SIGSTOP 信号 - 执行系统默认动作 - “点” 表示系统是否支持此信号，终止 &#43; core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。 ![“点” 表示系统是否支持此信号，终止 &#43; core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png) - core 文件 - 阻止产生 core 文件的6中情况 - 进程是设置用户 ID 的，而且当前用户并非程序文件的所有者。 设置用户 ID的：某些程序可能被设计为以特定的用户身份运行，即使它们被另一个用户启动。这可以通过设置程序的 setuid 位来实现。setuid位是一个特殊的权限位，它允许程序以文件所有者的权限运行，而不仅仅是启动它的用户的权限。 chomod 命令可以用来设置 setuid 位： chmod u&#43;s &amp;lt;filename&amp;gt; - 进程是设置组 ID 的，而且当前用户并非该程序文件的组所有者 - 用户没有写当前工作目录的权限 - 该文件已存在，而且用户对该文件没有写权限 - 该文件太大（超过了 RLIMIT_CORE 限制） - 上图的信号解释 - ![46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png](images/46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png) - ![adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png](images/adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png) - ![baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png](images/baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png) - ![449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png](images/449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png) - ![567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png](images/567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png) - ![64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png](images/64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png) - ![5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png](images/5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png) - ![8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png](images/8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png) - ![d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png](images/d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png) - ![7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png](images/7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png) - 不同方式启动的进程的的不同处理方式 - 该进程是正常启动的：所有信号的状态都是系统默认或忽略 - 通过 exec 系统调用启动的进程：将原本进程设置为要捕捉的信号设置为默认行为 - 通过 fork 创建的进程：子进程继承父进程的信号处理方式 - 函数 signal - 函数原型 ![函数原型](images/5c8deafa9a3dc9910e804216ef23ad09a985375c753af8d5f6d2c5a115bab1f9.png) - signum 是信号编号 - func 的值 - SIG_IGN - 忽略此信号 - SIG_DFL - 系统默认动作 - 接收到此函数调用的函数地址 - 此函数被称为信号处理程序（signal handler）或信号捕捉函数（signal-catching function） - signal 由于历史原因，被认为是不可靠的 - 不可靠是指：信号可能会丢失，同时，进程对信号的控制能力也很差 - 中断的系统调用 - 如果继承在执行一个低速系统调用而阻塞期间捕捉到一个信号，则该系统调用就被中断不在继续执行。该系统调用返回出错，并将 errno设置为 EINTR - 低速系统调用 - 低速系统调用是可能会使进程永远阻塞的一类系统调用 - 包括 - 如果某些类型文件（如读管道、终端设备和网络设备）的数据不存在，则读操作可能会使调用者永远阻塞 - 如果这些数据不能被相同的类型文件立即接受，则写操作可能会使调用者永远阻塞，例如写管道 - 在某种条件发生之前打开某些类型文件，可能会发生阻塞（例如要打开一个终端设备，需要先等待与之连接的调制解调器应答） - pause 函数（按照定义，它使调用进程休眠直至捕捉到一个信号）和 wait函数 - 某些 ioctl 操作 - 某些进程间通信函数 - 自动重启的系统调用 - 所谓的重启是类似于这样的行为：重新执行被中断的系统调用 - 自动重启的系统调用 - ioctl - read - readv - write - writev - wait - waitpid - 不同标准之间的差异 ![不同标准之间的差异](images/044118c78c6bb04236e1a24cc04ad7a7b7efe266019fab2fb486369f89af4cff.png) - 不同系统的不同行为： ![不同系统的不同行为：](images/ab032c6ac335c292ef8e9851df343957c39332a361dbbbad798de8090145f732.png) - 可重入函数 - 当进程捕捉到信号时，进程正在执行的正常指令序列就被信号处理程序临时中断，首先去执行信号处理程序中的指令。 - 如果从信号处理程序中返回（处理程序没有调用 exit 函数等函数），则继续执行正常指令 - 上述过程中，有一个问题：如果进程只在执行 malloc，而此时刚好捕捉到一个信号，然后，从信号处理程序中又调用 malloc，就有可能会对进程造成破坏：因为malloc通常为它所分配的存储区维护一个链表，而执行信号处理程序时，进程可能正在更改此链表 - 上述的例子说明 malloc 不是一个可重入函数 - 可重入函数（异步信号安全的 async-signal safe） - Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数 ![Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数](images/f922e27d2c33539826dcd32a604303410a1e54532d72131e48e6445d0d311494.png) - 类似的原因，我们应该在信号处理程序中保存 errno 全局变量，在信号处理程序最后恢复其值 - SIGCLD vs SIGCHILD - SIGCLD 是 System V 的一个信号名 - 如果主进程明确地将该信号设置为 SIG_IGN，则主进程的子进程将不产生僵死进程。（虽然此信号的默认配置也是忽略，但是，不会有上述语义）。 如果主进程随后调用一个 wait 函数，那么它将阻塞直到所有子进程都终止，然后该 wait 会返回 -1，并将 errno 设置为 ECHILD - 僵死进程 - 僵死进程：已经完成执行但尚未被其父进程回收其进程描述符的进程。 - 在Unix和类Unix系统中，当一个子进程完成其任务并退出时，它的进程描述符、打开的文件描述符和其它一些信息仍然保留在系统中，直到父进程调用wait()或waitpid()系统调用来读取子进程的信息。如果父进程没有调用这些系统调用，子进程就会变成僵死状态，占用系统资源但不执行任何操作。 - 僵死进程不会消耗CPU资源，但它们会占用进程表中的一个条目，如果系统中有大量的僵死进程，可能会影响系统性能。通常，系统的init进程会定期清理这些僵死进程，回收它们的资源。如果init进程本身出现问题，可能会导致僵死进程无法被回收，这时可能需要手动干预或重启系统来解决。 - 相当于是子进程正常情况下完成执行之后就会变成僵死进程，需要主进程调用 wait 或者 waitpid 函数来回收子进程的进程描述符，但是，现在子进程不会进入僵死状态了，所以，会导致主进程 调用 wait 会出错。 - 如果将 SIGCLD 的配置设置为捕捉，则内核立刻检查是否有子进程准备好被等待，如果是这样，则调用 SIGCLD 处理程序。 - SIGCHILD 是 BSD 的信号名 - 子进程状态改变后产生此信号，父进程需要调用一个 wait 函数来检测发生了什么 - POSIX 采用了 BSD 的SIGCHLD信号语义 - 可靠信号术语及其语义 - 当信号的事件发生时，内核在进程表中以某种方式设置一个标志。当对信号采取这种上述行为时，我们就说向进程递送了一个信号。 - 在信号产生（generation）和递送（delivery）之间的时间间隔内，称信号是未决的（pending） - 阻塞信号递送 - 每个进程都有一个信号屏蔽字（signal mask），它规定了当前要阻塞递送到该进程的信号集。对于每种可能得信号，该屏蔽字都有一位与之对应。对于某种信号，若其对应位都已设置，则它当前是被阻塞的。 - 进程可以调用 sigprocmask来检测和更改当前信号屏蔽字 - 如果为进程产生了一个阻塞的信号，而且对该信号的动作是系统默认动作或捕捉该信号，则为该进程将此信号保持为未决状态，直到该进程对此信号解除了阻塞，或者将对此信号的动作更改为忽略。 - 调用 sigpending 函数可以判定哪些信号时设置为阻塞并处于未决状态的 - 内核在递送一个原来被阻塞的信号给进程时（而不是在产生该信号时）才决定对它的处理方式。 - POSIX.1 定义了一个新的数据类型 sigset_t，可以容纳一个信号集，避免了一个整形的二进制位数小于信号的数量 - kill and raise 函数 - kill - 将信号发送给进程或者进程组 - pid 参数的 4 中不同情况 - pid &amp;gt; 0 - 将该信号发送给进程 ID 为 pid 的进程 - pid == 0 - ![d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png](images/d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png) - pid &amp;lt; 0 - ![b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png](images/b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png) - pid == -1 - ![42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png](images/42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png) - 上述权限认证的基本规则 - 对于非超级用户，基本规则是发送者实际用户 ID 或有效用户 ID必须等于接受者的实际用户 ID或有效用户 ID - 如果实现支持_POSIX_SAVED_IDS（如POSIX.1现在要求的那样），则检查接收者的保存设置用户ID（而不是有效用户ID）。 - 对权限进行测试时也有一个特例：如果被发送的 信号是SIGCONT，则进程可将它发送给属于同一会话的任一其他进程。 - signo 为 0 - POSIX.1 将信号编号为 0 的信号定义为一个空信号 - 如果 signo == 0，则kill执行正常的错误检查，但是不发送信号。 - 这常用来确定一个特定的进程是否存在。如果向一个不存在的进程发送空信号，则 kill 返回 -1, errno = ESRCH - 如果调用kill来为调用者产生信号，如果该该信号不是阻塞的，则在kill调用返回之前该信号就会被递送到该进程中去了 - raise - 允许进程向自身发送信号 - 函数原型（2个） ![函数原型（2个）](images/5faae524beffaaeedc49e231b6ac6fbf8d479e8b4cabc437d69af6900ad80e21.png) - alarm and pause 函数 - alarm ![alarm](images/4309a3c03e7471610d217aeefa1dc1de04b5a096e9e496f2a27e8f4b3c659ed5.png) - 可以设置一个定时器（闹钟时间），在将来的某个时刻该定时器会超时，产生一个 SIGALRM 信号。 - 每个进程只能有一个闹钟时间。 - 如果在调用alarm时，之前已为该进程注册的闹钟时间还没有超时，则该闹钟时间的余留值作为本次alarm 函数调用的值返回。以前注册的闹钟时间则被新值代替。 - 如果有以前注册的尚未超过的闹钟时间，而且本次调用的 seconds 值是0，则取消以前的闹钟时间，其余留值仍作为alarm 函数的返回值。 - pause ![pause](images/6dd3a2e7b0612a9765297411bb429ccfc9d094e6816d97a6c9d34d3935d74580.png) - 使调用进程挂起直至捕捉到一个信号 - 只有执行了一个信号处理程序并从其返回时，pause 才返回。在这种情况下，pause返回-1， errno 设置为 EINTR。 - 信号集 - 处理信号集的函数 - ![4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png](images/4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png) - sigemptyset - 初始化有由set 指向的信号集，清除其中的所有信号 - sigfillset - 初始化由set指向的信号集，使其包括所有的信号 - sigaddset 和 sigdelset - 从信号集中添加或删除信号 - 对于所有以信号集为参数的函数，总是以信号集地址进行参数传递 - sigprocmask 函数 - 函数原型 ![函数原型](images/4d762a92af60cfde45f5c44702134b517135925be539fde26101746491a1b395.png) - oset - 如果 oset 是非空指针，那么进程的当前信号屏蔽字通过 oset 返回 - set - 如果 set 是一个非空指针，则参数 how 指示如何修改当前信号屏蔽字 - how - how的可能取值 ![how的可能取值](images/48bebfbd949289db2bc7b76643cb5791a75afabc9a2b8fab3e3c284dd701314a.png) - 注意事项 - 在调用 sigprocmask后如果有任何未决的、不再阻塞的信号，则在 sigprocmask返回前，至少将其中之一递送给该进程。 - ![aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png](images/aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png) - sigpending 函数 - 函数原型 ![函数原型](images/cf10a29ae5f2a4f643fbf47299c7633257f313b7643e20658ca6f15724f7b7a0.png) - sigpending 函数返回一信号集，对于调用进程而言，其中的各信号是阻塞不能递送的，因而也一定是当前未决的。该信号集通过set参数返回。 - sigaction 函数 - 函数原型 ![函数原型](images/266b819769786cc78c2991eaa5ef020f70fa39cff27d31f5b6161575c5086f02.png) - sigaction函数的功能是检查或修改（或检查并修改）与指定信号相关联的处理动作。此函数取代了UNIX早期版本使用的signal函数 - 参数signo 是要检测或修改其具体动作的信号编号。 - 若act指针非空，则代表要修改 signo 的动作。 - 如果oact指针非空，则系统经由oact指针返回signo信号的上一个动作。 - sigacton 结构体 - ![afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png](images/afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png) - 当更改信号动作时： 如果sa_handler字段包含一个信号捕捉函数的地址（不是SIG_IGN或者SIG_DFL），则sa_mask 字段代表要将这一个信号集，在调用该信号捕捉函数之前，追加到进程的信号屏蔽字中去。仅当从信号捕捉函数返回时再将进程的信号屏蔽字恢复为原先的值。 - 这样，在调用信号处理程序时就能阻塞某些信号。在信号处理程序被调用时，操作系统建立的新的信号屏蔽字包含了该处理程序对应的信号（这是自动完成的，可以通过设置 SA_NODEFER 来取消这种机制）。因此保证了在处理一个给定的信号时，如果这种信号再次发生，那么它会被阻塞到对前一个信号的处理结束为止 - sa_flags 指定了对信号进行处理的各个选项 - ![232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png](images/232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png) - sa_sigaction 是一个替代的信号处理程序 - 在sigaction 结构体中使用了 SA_INFO标志时，调用该信号处理程序 - ![4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png](images/4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png) - siginfo结构包含了信号产生原因的有关信息 - siginfo结构体定义 ![siginfo结构体定义](images/7ca0738176dfeaa23beeff9d8d7516e6a3a44310be8ae81d7051c8739218376e.png) - 各种信号的 si_code 值 ![各种信号的 si_code 值](images/7652ad2d8d10400acafa4c10da8578821369ff5a0c34aa3a6eb8d09aceebe97c.png) - context 无类型指针可以被强制转换为 ucontext_t 类型结构，该结构表示信号传递是的上下文 - 至少包含以上字段 ![至少包含以上字段](images/351258e8f38abac7015daa470ad9ecb5d37d5722cf2bb9689dea998b33128800.png) - uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员 ![uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员](images/487169316baf451df748cabd39efcf75f4fa6760d100991a46c7919c59bf21dc.png) - 当实现支持实时信号扩展时，用SA_SIGINFO标志建立的信号处理程序将造成信号可靠地排队。一些保留信号可由实时应用使用。如果信号由sigqueue 函数产生，那么siginfo结构能包含应用特有的数据 - sigaction 实现 signal 函数 - 实现 ![实现](images/1f85fd5dc8426809ea4faa1ff2ecc488a4d12abae5841604a4923b49f7ad656c.png) - 不希望重启动 SIGALRM 信号中断的系统调用的原因是希望可以使用该信号来对 I/O操作设置时间限制。需要注意的是，glic中没有此行为 - SA_INTERRUPT 此标志使系统调用被中断后不再重新启动 - 如果信号处理程序时用 sigaction 设置的，则默认不会重新启动系统调用 - sigsetjmp and siglongjmp 函数 - 调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？ ![调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？](images/4a0224856a36187b2861cf3483286a096ce2fcce50a3b91163b253295723c736.png) - 为了允许两种形式并存，POSIX.1 并没有指定 setjmp 和1ongjmp 对信号屏蔽字的作用，而是定义了两个新函数 sigsetjmp 和 siglongjmp。 在信号处理程序中进行非局部转移时应当使用这两个函数。 - 函数原型 ![函数原型](images/3bc4b797a5e711ee912a68c1a849acb3780917af538db669537a527dbbe720b4.png) - 如果 savemask 非零，则 sigsetjmp在env中保存进程的当前信号屏蔽字。 - 如果非零的 savemask 的sigsetjmp 调用已经保存了env，则siglongjmp从其中恢复保存的信号屏蔽字 - 调用siglongjmp函数时，就会第二次调用sigsetjmp，而此时，sigsetjmp 就会恢复它原本保存的信号屏蔽字 - 示例： ![示例：](images/546cc1a1c67b52fdd90fd561af2bea7edc83e6c6d31abe567ae7baa09f435529.png) - 注意到，其中有一个volatile sig_atomic_t 的 canjmp 全局变量 - 只要在信号处理程序中调用 siglongjmp就应该使用这种技术：信号处理程序中检测此变量，仅当它为非0值时才调用siglongjmp。 - 这提供了一种保护机制，使得在jmpbuf（跳转缓冲）尚未由 sigsetjmp 初始化时，防止调用信号处理程序。（在本程序中，siglongjmp 之后程序 很快就结束，但是在较大的程序中，siglongjmp 之后的较长一段时间内，信号处理程序可能仍旧被设置然后被内核调用，这时就需要很好的安全保障）。 - 如果sigsetjmp尚未初始化jmpbuf，那么就不能保存信号屏蔽字，就会产生问题 - 在写 sig_atomic_t 这种类型的变量时不会被中断：这意味着在具有虚拟存储器的系统上，这种变量不会跨越页边界，可以用一条机器指令对其进行访问 - 这种类型的变量总是包括ISO类型修饰 volatile，其原因是：该变量将由两个不同的控制线程--main函数和异步执行的信号处理程序访问 - 程序执行流程： ![程序执行流程：](images/5523c6ebd872d7b6f8fcc1be475a9ebb68fdd8264b6a426be51314117740ca7a.png) - sigsuspend 函数 - 背景 - 如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做 ![如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做](images/e15adbd93f8bc7745ea247bde204b531f23cef9f15809242825096fdfe143603.png) - 但是，如果信号刚好发生在 SIGINT 已经解除阻塞了但是还没有执行 pause 的时刻，那么，这个时候这个信号就会丢失，可能造成进程永久阻塞 - 为了解决这个问题，需要在一个原子操作中恢复信号屏蔽字，然后使进程休眠：这就是suspend 函数提供的功能 - 函数原型 ![函数原型](images/448f0cd75f4a3e9d98a88fb3389fd475d031477ece0b8b7c2b7712fad7d1e7a5.png) - 进程的信号屏蔽字设置为 sigmask 指向的值 - 设置sigmask相当于是设置哪些信号可以唤醒sigsuspend - 在捕捉到一个信号或发生了一个会终止该进程的信号之前，该进程会被挂起 - 如果捕捉到一个信号而且从该信号处理处理程序返回，则 sigsuspend 返回并总是返回 -1，并将该进程的信号屏蔽字设置为调用 suspend 之前的值 - 实现信号临界区 ![实现信号临界区](images/991096a4ae16ebefcc0673ab5ec0536398e5a09155491ceb1ef620b683596870.png) - 输出如下 ![输出如下](images/e4aa87fb7d506a3aea0c25863cbdc86907d29e48b1752520bc0b16a18b12dc78.png) - 在临界区内，sigsuspend 捕捉到 SIGITN 信号，并且信号处理程序成功返回，所以，将进程唤醒 - 注：pr_mask 函数打印信号屏蔽字的值 - abort 函数 - 函数原型 ![函数原型](images/30f7466aece7618fd3592d0443440249541fe46a80dcd636fd198d15e95736dd.png) - abort 函数使程序异常终止 - abort 函数将 SIGABRT 信号发送给调用进程 - 让进程捕捉 SIGABRT 的意图是：让进程终止之前由其执行所需的清理操作。如果进程不在信号处理程序中终止自己，POSIX.1 声明当信号处理程序返回时，abort 终止该进程 - system 函数 - 函数实现 ![函数实现](images/f21e57abf33ba0b591819e7aebe650673fdedc1b635e33c686b985506f1b4ef7.png) - 为什么要在父进程中忽略SIGINT和SIGQUIT信号？ - 因为如果不这样做，父子进程会都会收到SIGINT和SIGQUIT信号（因为这两者都属于同一个前台进程组，而按住CTRL &#43; c 产生的 SIGINT 信号会发送给前台进程组中的所有进程），而system函数调用本身就放弃了控制权，等待子进程结束 - 为什么父进程中要阻塞 SIGCHLD信号？ - POSIX.1说明，在SIGCHLD未决期间，如若wait或waitpid返回了子进程的状态，那么SIGCHLD 信号不应递送给该父进程，除非另一个子进程的状态也可用 - sleep &amp; nanosleep &amp; clock_nanosleep 函数 - sleep ![sleep](images/1c22695911acfe72a5ac25894248a7c6fb3e83b19a0cc613d5c82ef6889c21d4.png) - 此函数使调用进程被挂起直到满足下面两个条件之一 - 经过了seconds 所指定的墙上时钟时间 - 用进程捕捉到一个信号并从信号处理程序返回 - nonosleep ![nonosleep](images/c528f0c6cfa31672f553ace0686b21b0c1c2907674aba1b62622d97ad3d3b140.png) - 与 sleep 相似，但是提供了纳秒级的精度 - 这个函数挂起调用进程，直到要求的时间已经超时画着某个信号中断了该函数 - reqtp 参数用秒和纳秒来指定需要休眠的时间长度 - 如果某个信号中断了休眠，进程并不会终止，而是设置 remtp 参数指向的 timespec 结构为未休眠完的时间长度 - 如果对位休眠完的事件并不感兴趣，可以设置为 NULL - clock_nanosleep ![clock_nanosleep](images/97b79fefb37ecc5091da1e584da961bb88959e3fd2c9a3f4531074addfe92eac.png) - 系统可以有多个时钟，所以，可以针对特定的时钟来挂起调用线程 - flags 参数用于控制延迟是相对的还是绝对的 - flags = 0 表示休眠时间是相对的。例如希望休眠的时间长度 - flags = TIMER_ABSTIME 表示休眠时间是绝对的。例如希望休眠到时钟到达某个特定的时间，这个特定的时间有 reqtp 参数指定 - sigqueue 函数 - 函数原型 ![函数原型](images/32098bfb0f9036ee7365030faf87feff9c9749f373847b10acf167bc1994c87b.png) - 如何使用 sigqueue 函数？ - 1\. 使用 sigaction 函数安装信号处理程序时指定 SA_SIGINFO 标志。如果没有给出这个标志，信号会延迟，但信号是否进入队列要取决于具体的实现 - 2\. 在 sigaction 结构的 sa_sigaction 成员（而不是 sa_handler 字段）提供信号处理程序 - 3\. 使用 sigqueue 函数发送信号 - sigqueue 只能把信号发送给单个进程，可以使用 value 参数向信号处理程序传递整数或者指针值。除此之外，其余与 kill 函数相似 - 注意 - 在作业控制信号间有某些交互。当对一个进程产生4种停止信号（SIGTSTP、SIGSTOP、SIGTTIN或SIGTTOU）中的任意一种时，对该进程的任一未决SIGCONT信号就被丢弃。与此类似，当对一个进程产生SIGCONT信号时，对同一进程的任一未决停止信号被丢弃。 - 如果进程是停止的，则SIGCONT的默认动作是继续该进程；否则忽略此信号。通常，对该信号无需做任何事情。当对一个停止的进程产生一个SIGCONT信号时，该进程就继续，即使该信号是被阻塞或忽略的也是如此。">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/">
+  <meta property="og:site_name" content="Cline&#39;s Blog">
+  <meta property="og:title" content="信号">
+  <meta property="og:description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # 信号 - 概述 - 信号大全 ![信号大全](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png) - 信号是软件中断 - 信号提供了一种处理异步事件的方法 - 例如，终端用户键入中断键，会通过信号机制停止一个程序，或及早终止管道中的下一个程序。 - 信号都有一个名字，有3个字符 SIG 开头。在头文件 &amp;lt;signal.h&amp;gt; 中，信号名都被定义为正整数常量（信号编号） - 不存在编号为 0 的信号，kill 函数对信号编号 0 有特殊的应用 - 进程不能简单地通过测试某个变量来判断是否发生了信号，而是必须告诉内核：在此信号发生时，请执行xx操作 - 在某个信号出现是，可以告诉内核按 3 中方式之一对其进行处理，称为信号处理或信号动作 - 忽略此信号 - 绝大多数信号都可以按照这种方式进行处理，但是除了 SIGKILL 和 SIGSTOP。因为这两种信号想内核和超级用户提供了终止进程的可靠方法 - 如果忽略某些由硬件异常产生的信号（如非法内存引用或除以0），则进程的运行行为是未定义的。 - 捕捉信号 - 为了做到这一点，要通知内核在某种信号发生时，调用一个用户函数。在用户函数中，可执行用户希望对这种事件进行的处理。 - 不能捕捉 SIGKILL 和 SIGSTOP 信号 - 执行系统默认动作 - “点” 表示系统是否支持此信号，终止 &#43; core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。 ![“点” 表示系统是否支持此信号，终止 &#43; core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png) - core 文件 - 阻止产生 core 文件的6中情况 - 进程是设置用户 ID 的，而且当前用户并非程序文件的所有者。 设置用户 ID的：某些程序可能被设计为以特定的用户身份运行，即使它们被另一个用户启动。这可以通过设置程序的 setuid 位来实现。setuid位是一个特殊的权限位，它允许程序以文件所有者的权限运行，而不仅仅是启动它的用户的权限。 chomod 命令可以用来设置 setuid 位： chmod u&#43;s &amp;lt;filename&amp;gt; - 进程是设置组 ID 的，而且当前用户并非该程序文件的组所有者 - 用户没有写当前工作目录的权限 - 该文件已存在，而且用户对该文件没有写权限 - 该文件太大（超过了 RLIMIT_CORE 限制） - 上图的信号解释 - ![46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png](images/46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png) - ![adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png](images/adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png) - ![baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png](images/baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png) - ![449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png](images/449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png) - ![567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png](images/567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png) - ![64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png](images/64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png) - ![5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png](images/5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png) - ![8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png](images/8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png) - ![d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png](images/d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png) - ![7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png](images/7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png) - 不同方式启动的进程的的不同处理方式 - 该进程是正常启动的：所有信号的状态都是系统默认或忽略 - 通过 exec 系统调用启动的进程：将原本进程设置为要捕捉的信号设置为默认行为 - 通过 fork 创建的进程：子进程继承父进程的信号处理方式 - 函数 signal - 函数原型 ![函数原型](images/5c8deafa9a3dc9910e804216ef23ad09a985375c753af8d5f6d2c5a115bab1f9.png) - signum 是信号编号 - func 的值 - SIG_IGN - 忽略此信号 - SIG_DFL - 系统默认动作 - 接收到此函数调用的函数地址 - 此函数被称为信号处理程序（signal handler）或信号捕捉函数（signal-catching function） - signal 由于历史原因，被认为是不可靠的 - 不可靠是指：信号可能会丢失，同时，进程对信号的控制能力也很差 - 中断的系统调用 - 如果继承在执行一个低速系统调用而阻塞期间捕捉到一个信号，则该系统调用就被中断不在继续执行。该系统调用返回出错，并将 errno设置为 EINTR - 低速系统调用 - 低速系统调用是可能会使进程永远阻塞的一类系统调用 - 包括 - 如果某些类型文件（如读管道、终端设备和网络设备）的数据不存在，则读操作可能会使调用者永远阻塞 - 如果这些数据不能被相同的类型文件立即接受，则写操作可能会使调用者永远阻塞，例如写管道 - 在某种条件发生之前打开某些类型文件，可能会发生阻塞（例如要打开一个终端设备，需要先等待与之连接的调制解调器应答） - pause 函数（按照定义，它使调用进程休眠直至捕捉到一个信号）和 wait函数 - 某些 ioctl 操作 - 某些进程间通信函数 - 自动重启的系统调用 - 所谓的重启是类似于这样的行为：重新执行被中断的系统调用 - 自动重启的系统调用 - ioctl - read - readv - write - writev - wait - waitpid - 不同标准之间的差异 ![不同标准之间的差异](images/044118c78c6bb04236e1a24cc04ad7a7b7efe266019fab2fb486369f89af4cff.png) - 不同系统的不同行为： ![不同系统的不同行为：](images/ab032c6ac335c292ef8e9851df343957c39332a361dbbbad798de8090145f732.png) - 可重入函数 - 当进程捕捉到信号时，进程正在执行的正常指令序列就被信号处理程序临时中断，首先去执行信号处理程序中的指令。 - 如果从信号处理程序中返回（处理程序没有调用 exit 函数等函数），则继续执行正常指令 - 上述过程中，有一个问题：如果进程只在执行 malloc，而此时刚好捕捉到一个信号，然后，从信号处理程序中又调用 malloc，就有可能会对进程造成破坏：因为malloc通常为它所分配的存储区维护一个链表，而执行信号处理程序时，进程可能正在更改此链表 - 上述的例子说明 malloc 不是一个可重入函数 - 可重入函数（异步信号安全的 async-signal safe） - Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数 ![Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数](images/f922e27d2c33539826dcd32a604303410a1e54532d72131e48e6445d0d311494.png) - 类似的原因，我们应该在信号处理程序中保存 errno 全局变量，在信号处理程序最后恢复其值 - SIGCLD vs SIGCHILD - SIGCLD 是 System V 的一个信号名 - 如果主进程明确地将该信号设置为 SIG_IGN，则主进程的子进程将不产生僵死进程。（虽然此信号的默认配置也是忽略，但是，不会有上述语义）。 如果主进程随后调用一个 wait 函数，那么它将阻塞直到所有子进程都终止，然后该 wait 会返回 -1，并将 errno 设置为 ECHILD - 僵死进程 - 僵死进程：已经完成执行但尚未被其父进程回收其进程描述符的进程。 - 在Unix和类Unix系统中，当一个子进程完成其任务并退出时，它的进程描述符、打开的文件描述符和其它一些信息仍然保留在系统中，直到父进程调用wait()或waitpid()系统调用来读取子进程的信息。如果父进程没有调用这些系统调用，子进程就会变成僵死状态，占用系统资源但不执行任何操作。 - 僵死进程不会消耗CPU资源，但它们会占用进程表中的一个条目，如果系统中有大量的僵死进程，可能会影响系统性能。通常，系统的init进程会定期清理这些僵死进程，回收它们的资源。如果init进程本身出现问题，可能会导致僵死进程无法被回收，这时可能需要手动干预或重启系统来解决。 - 相当于是子进程正常情况下完成执行之后就会变成僵死进程，需要主进程调用 wait 或者 waitpid 函数来回收子进程的进程描述符，但是，现在子进程不会进入僵死状态了，所以，会导致主进程 调用 wait 会出错。 - 如果将 SIGCLD 的配置设置为捕捉，则内核立刻检查是否有子进程准备好被等待，如果是这样，则调用 SIGCLD 处理程序。 - SIGCHILD 是 BSD 的信号名 - 子进程状态改变后产生此信号，父进程需要调用一个 wait 函数来检测发生了什么 - POSIX 采用了 BSD 的SIGCHLD信号语义 - 可靠信号术语及其语义 - 当信号的事件发生时，内核在进程表中以某种方式设置一个标志。当对信号采取这种上述行为时，我们就说向进程递送了一个信号。 - 在信号产生（generation）和递送（delivery）之间的时间间隔内，称信号是未决的（pending） - 阻塞信号递送 - 每个进程都有一个信号屏蔽字（signal mask），它规定了当前要阻塞递送到该进程的信号集。对于每种可能得信号，该屏蔽字都有一位与之对应。对于某种信号，若其对应位都已设置，则它当前是被阻塞的。 - 进程可以调用 sigprocmask来检测和更改当前信号屏蔽字 - 如果为进程产生了一个阻塞的信号，而且对该信号的动作是系统默认动作或捕捉该信号，则为该进程将此信号保持为未决状态，直到该进程对此信号解除了阻塞，或者将对此信号的动作更改为忽略。 - 调用 sigpending 函数可以判定哪些信号时设置为阻塞并处于未决状态的 - 内核在递送一个原来被阻塞的信号给进程时（而不是在产生该信号时）才决定对它的处理方式。 - POSIX.1 定义了一个新的数据类型 sigset_t，可以容纳一个信号集，避免了一个整形的二进制位数小于信号的数量 - kill and raise 函数 - kill - 将信号发送给进程或者进程组 - pid 参数的 4 中不同情况 - pid &amp;gt; 0 - 将该信号发送给进程 ID 为 pid 的进程 - pid == 0 - ![d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png](images/d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png) - pid &amp;lt; 0 - ![b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png](images/b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png) - pid == -1 - ![42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png](images/42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png) - 上述权限认证的基本规则 - 对于非超级用户，基本规则是发送者实际用户 ID 或有效用户 ID必须等于接受者的实际用户 ID或有效用户 ID - 如果实现支持_POSIX_SAVED_IDS（如POSIX.1现在要求的那样），则检查接收者的保存设置用户ID（而不是有效用户ID）。 - 对权限进行测试时也有一个特例：如果被发送的 信号是SIGCONT，则进程可将它发送给属于同一会话的任一其他进程。 - signo 为 0 - POSIX.1 将信号编号为 0 的信号定义为一个空信号 - 如果 signo == 0，则kill执行正常的错误检查，但是不发送信号。 - 这常用来确定一个特定的进程是否存在。如果向一个不存在的进程发送空信号，则 kill 返回 -1, errno = ESRCH - 如果调用kill来为调用者产生信号，如果该该信号不是阻塞的，则在kill调用返回之前该信号就会被递送到该进程中去了 - raise - 允许进程向自身发送信号 - 函数原型（2个） ![函数原型（2个）](images/5faae524beffaaeedc49e231b6ac6fbf8d479e8b4cabc437d69af6900ad80e21.png) - alarm and pause 函数 - alarm ![alarm](images/4309a3c03e7471610d217aeefa1dc1de04b5a096e9e496f2a27e8f4b3c659ed5.png) - 可以设置一个定时器（闹钟时间），在将来的某个时刻该定时器会超时，产生一个 SIGALRM 信号。 - 每个进程只能有一个闹钟时间。 - 如果在调用alarm时，之前已为该进程注册的闹钟时间还没有超时，则该闹钟时间的余留值作为本次alarm 函数调用的值返回。以前注册的闹钟时间则被新值代替。 - 如果有以前注册的尚未超过的闹钟时间，而且本次调用的 seconds 值是0，则取消以前的闹钟时间，其余留值仍作为alarm 函数的返回值。 - pause ![pause](images/6dd3a2e7b0612a9765297411bb429ccfc9d094e6816d97a6c9d34d3935d74580.png) - 使调用进程挂起直至捕捉到一个信号 - 只有执行了一个信号处理程序并从其返回时，pause 才返回。在这种情况下，pause返回-1， errno 设置为 EINTR。 - 信号集 - 处理信号集的函数 - ![4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png](images/4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png) - sigemptyset - 初始化有由set 指向的信号集，清除其中的所有信号 - sigfillset - 初始化由set指向的信号集，使其包括所有的信号 - sigaddset 和 sigdelset - 从信号集中添加或删除信号 - 对于所有以信号集为参数的函数，总是以信号集地址进行参数传递 - sigprocmask 函数 - 函数原型 ![函数原型](images/4d762a92af60cfde45f5c44702134b517135925be539fde26101746491a1b395.png) - oset - 如果 oset 是非空指针，那么进程的当前信号屏蔽字通过 oset 返回 - set - 如果 set 是一个非空指针，则参数 how 指示如何修改当前信号屏蔽字 - how - how的可能取值 ![how的可能取值](images/48bebfbd949289db2bc7b76643cb5791a75afabc9a2b8fab3e3c284dd701314a.png) - 注意事项 - 在调用 sigprocmask后如果有任何未决的、不再阻塞的信号，则在 sigprocmask返回前，至少将其中之一递送给该进程。 - ![aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png](images/aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png) - sigpending 函数 - 函数原型 ![函数原型](images/cf10a29ae5f2a4f643fbf47299c7633257f313b7643e20658ca6f15724f7b7a0.png) - sigpending 函数返回一信号集，对于调用进程而言，其中的各信号是阻塞不能递送的，因而也一定是当前未决的。该信号集通过set参数返回。 - sigaction 函数 - 函数原型 ![函数原型](images/266b819769786cc78c2991eaa5ef020f70fa39cff27d31f5b6161575c5086f02.png) - sigaction函数的功能是检查或修改（或检查并修改）与指定信号相关联的处理动作。此函数取代了UNIX早期版本使用的signal函数 - 参数signo 是要检测或修改其具体动作的信号编号。 - 若act指针非空，则代表要修改 signo 的动作。 - 如果oact指针非空，则系统经由oact指针返回signo信号的上一个动作。 - sigacton 结构体 - ![afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png](images/afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png) - 当更改信号动作时： 如果sa_handler字段包含一个信号捕捉函数的地址（不是SIG_IGN或者SIG_DFL），则sa_mask 字段代表要将这一个信号集，在调用该信号捕捉函数之前，追加到进程的信号屏蔽字中去。仅当从信号捕捉函数返回时再将进程的信号屏蔽字恢复为原先的值。 - 这样，在调用信号处理程序时就能阻塞某些信号。在信号处理程序被调用时，操作系统建立的新的信号屏蔽字包含了该处理程序对应的信号（这是自动完成的，可以通过设置 SA_NODEFER 来取消这种机制）。因此保证了在处理一个给定的信号时，如果这种信号再次发生，那么它会被阻塞到对前一个信号的处理结束为止 - sa_flags 指定了对信号进行处理的各个选项 - ![232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png](images/232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png) - sa_sigaction 是一个替代的信号处理程序 - 在sigaction 结构体中使用了 SA_INFO标志时，调用该信号处理程序 - ![4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png](images/4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png) - siginfo结构包含了信号产生原因的有关信息 - siginfo结构体定义 ![siginfo结构体定义](images/7ca0738176dfeaa23beeff9d8d7516e6a3a44310be8ae81d7051c8739218376e.png) - 各种信号的 si_code 值 ![各种信号的 si_code 值](images/7652ad2d8d10400acafa4c10da8578821369ff5a0c34aa3a6eb8d09aceebe97c.png) - context 无类型指针可以被强制转换为 ucontext_t 类型结构，该结构表示信号传递是的上下文 - 至少包含以上字段 ![至少包含以上字段](images/351258e8f38abac7015daa470ad9ecb5d37d5722cf2bb9689dea998b33128800.png) - uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员 ![uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员](images/487169316baf451df748cabd39efcf75f4fa6760d100991a46c7919c59bf21dc.png) - 当实现支持实时信号扩展时，用SA_SIGINFO标志建立的信号处理程序将造成信号可靠地排队。一些保留信号可由实时应用使用。如果信号由sigqueue 函数产生，那么siginfo结构能包含应用特有的数据 - sigaction 实现 signal 函数 - 实现 ![实现](images/1f85fd5dc8426809ea4faa1ff2ecc488a4d12abae5841604a4923b49f7ad656c.png) - 不希望重启动 SIGALRM 信号中断的系统调用的原因是希望可以使用该信号来对 I/O操作设置时间限制。需要注意的是，glic中没有此行为 - SA_INTERRUPT 此标志使系统调用被中断后不再重新启动 - 如果信号处理程序时用 sigaction 设置的，则默认不会重新启动系统调用 - sigsetjmp and siglongjmp 函数 - 调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？ ![调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？](images/4a0224856a36187b2861cf3483286a096ce2fcce50a3b91163b253295723c736.png) - 为了允许两种形式并存，POSIX.1 并没有指定 setjmp 和1ongjmp 对信号屏蔽字的作用，而是定义了两个新函数 sigsetjmp 和 siglongjmp。 在信号处理程序中进行非局部转移时应当使用这两个函数。 - 函数原型 ![函数原型](images/3bc4b797a5e711ee912a68c1a849acb3780917af538db669537a527dbbe720b4.png) - 如果 savemask 非零，则 sigsetjmp在env中保存进程的当前信号屏蔽字。 - 如果非零的 savemask 的sigsetjmp 调用已经保存了env，则siglongjmp从其中恢复保存的信号屏蔽字 - 调用siglongjmp函数时，就会第二次调用sigsetjmp，而此时，sigsetjmp 就会恢复它原本保存的信号屏蔽字 - 示例： ![示例：](images/546cc1a1c67b52fdd90fd561af2bea7edc83e6c6d31abe567ae7baa09f435529.png) - 注意到，其中有一个volatile sig_atomic_t 的 canjmp 全局变量 - 只要在信号处理程序中调用 siglongjmp就应该使用这种技术：信号处理程序中检测此变量，仅当它为非0值时才调用siglongjmp。 - 这提供了一种保护机制，使得在jmpbuf（跳转缓冲）尚未由 sigsetjmp 初始化时，防止调用信号处理程序。（在本程序中，siglongjmp 之后程序 很快就结束，但是在较大的程序中，siglongjmp 之后的较长一段时间内，信号处理程序可能仍旧被设置然后被内核调用，这时就需要很好的安全保障）。 - 如果sigsetjmp尚未初始化jmpbuf，那么就不能保存信号屏蔽字，就会产生问题 - 在写 sig_atomic_t 这种类型的变量时不会被中断：这意味着在具有虚拟存储器的系统上，这种变量不会跨越页边界，可以用一条机器指令对其进行访问 - 这种类型的变量总是包括ISO类型修饰 volatile，其原因是：该变量将由两个不同的控制线程--main函数和异步执行的信号处理程序访问 - 程序执行流程： ![程序执行流程：](images/5523c6ebd872d7b6f8fcc1be475a9ebb68fdd8264b6a426be51314117740ca7a.png) - sigsuspend 函数 - 背景 - 如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做 ![如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做](images/e15adbd93f8bc7745ea247bde204b531f23cef9f15809242825096fdfe143603.png) - 但是，如果信号刚好发生在 SIGINT 已经解除阻塞了但是还没有执行 pause 的时刻，那么，这个时候这个信号就会丢失，可能造成进程永久阻塞 - 为了解决这个问题，需要在一个原子操作中恢复信号屏蔽字，然后使进程休眠：这就是suspend 函数提供的功能 - 函数原型 ![函数原型](images/448f0cd75f4a3e9d98a88fb3389fd475d031477ece0b8b7c2b7712fad7d1e7a5.png) - 进程的信号屏蔽字设置为 sigmask 指向的值 - 设置sigmask相当于是设置哪些信号可以唤醒sigsuspend - 在捕捉到一个信号或发生了一个会终止该进程的信号之前，该进程会被挂起 - 如果捕捉到一个信号而且从该信号处理处理程序返回，则 sigsuspend 返回并总是返回 -1，并将该进程的信号屏蔽字设置为调用 suspend 之前的值 - 实现信号临界区 ![实现信号临界区](images/991096a4ae16ebefcc0673ab5ec0536398e5a09155491ceb1ef620b683596870.png) - 输出如下 ![输出如下](images/e4aa87fb7d506a3aea0c25863cbdc86907d29e48b1752520bc0b16a18b12dc78.png) - 在临界区内，sigsuspend 捕捉到 SIGITN 信号，并且信号处理程序成功返回，所以，将进程唤醒 - 注：pr_mask 函数打印信号屏蔽字的值 - abort 函数 - 函数原型 ![函数原型](images/30f7466aece7618fd3592d0443440249541fe46a80dcd636fd198d15e95736dd.png) - abort 函数使程序异常终止 - abort 函数将 SIGABRT 信号发送给调用进程 - 让进程捕捉 SIGABRT 的意图是：让进程终止之前由其执行所需的清理操作。如果进程不在信号处理程序中终止自己，POSIX.1 声明当信号处理程序返回时，abort 终止该进程 - system 函数 - 函数实现 ![函数实现](images/f21e57abf33ba0b591819e7aebe650673fdedc1b635e33c686b985506f1b4ef7.png) - 为什么要在父进程中忽略SIGINT和SIGQUIT信号？ - 因为如果不这样做，父子进程会都会收到SIGINT和SIGQUIT信号（因为这两者都属于同一个前台进程组，而按住CTRL &#43; c 产生的 SIGINT 信号会发送给前台进程组中的所有进程），而system函数调用本身就放弃了控制权，等待子进程结束 - 为什么父进程中要阻塞 SIGCHLD信号？ - POSIX.1说明，在SIGCHLD未决期间，如若wait或waitpid返回了子进程的状态，那么SIGCHLD 信号不应递送给该父进程，除非另一个子进程的状态也可用 - sleep &amp; nanosleep &amp; clock_nanosleep 函数 - sleep ![sleep](images/1c22695911acfe72a5ac25894248a7c6fb3e83b19a0cc613d5c82ef6889c21d4.png) - 此函数使调用进程被挂起直到满足下面两个条件之一 - 经过了seconds 所指定的墙上时钟时间 - 用进程捕捉到一个信号并从信号处理程序返回 - nonosleep ![nonosleep](images/c528f0c6cfa31672f553ace0686b21b0c1c2907674aba1b62622d97ad3d3b140.png) - 与 sleep 相似，但是提供了纳秒级的精度 - 这个函数挂起调用进程，直到要求的时间已经超时画着某个信号中断了该函数 - reqtp 参数用秒和纳秒来指定需要休眠的时间长度 - 如果某个信号中断了休眠，进程并不会终止，而是设置 remtp 参数指向的 timespec 结构为未休眠完的时间长度 - 如果对位休眠完的事件并不感兴趣，可以设置为 NULL - clock_nanosleep ![clock_nanosleep](images/97b79fefb37ecc5091da1e584da961bb88959e3fd2c9a3f4531074addfe92eac.png) - 系统可以有多个时钟，所以，可以针对特定的时钟来挂起调用线程 - flags 参数用于控制延迟是相对的还是绝对的 - flags = 0 表示休眠时间是相对的。例如希望休眠的时间长度 - flags = TIMER_ABSTIME 表示休眠时间是绝对的。例如希望休眠到时钟到达某个特定的时间，这个特定的时间有 reqtp 参数指定 - sigqueue 函数 - 函数原型 ![函数原型](images/32098bfb0f9036ee7365030faf87feff9c9749f373847b10acf167bc1994c87b.png) - 如何使用 sigqueue 函数？ - 1\. 使用 sigaction 函数安装信号处理程序时指定 SA_SIGINFO 标志。如果没有给出这个标志，信号会延迟，但信号是否进入队列要取决于具体的实现 - 2\. 在 sigaction 结构的 sa_sigaction 成员（而不是 sa_handler 字段）提供信号处理程序 - 3\. 使用 sigqueue 函数发送信号 - sigqueue 只能把信号发送给单个进程，可以使用 value 参数向信号处理程序传递整数或者指针值。除此之外，其余与 kill 函数相似 - 注意 - 在作业控制信号间有某些交互。当对一个进程产生4种停止信号（SIGTSTP、SIGSTOP、SIGTTIN或SIGTTOU）中的任意一种时，对该进程的任一未决SIGCONT信号就被丢弃。与此类似，当对一个进程产生SIGCONT信号时，对同一进程的任一未决停止信号被丢弃。 - 如果进程是停止的，则SIGCONT的默认动作是继续该进程；否则忽略此信号。通常，对该信号无需做任何事情。当对一个停止的进程产生一个SIGCONT信号时，该进程就继续，即使该信号是被阻塞或忽略的也是如此。">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="website">
+
+
+  <meta itemprop="name" content="信号">
+  <meta itemprop="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # 信号 - 概述 - 信号大全 ![信号大全](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png) - 信号是软件中断 - 信号提供了一种处理异步事件的方法 - 例如，终端用户键入中断键，会通过信号机制停止一个程序，或及早终止管道中的下一个程序。 - 信号都有一个名字，有3个字符 SIG 开头。在头文件 &amp;lt;signal.h&amp;gt; 中，信号名都被定义为正整数常量（信号编号） - 不存在编号为 0 的信号，kill 函数对信号编号 0 有特殊的应用 - 进程不能简单地通过测试某个变量来判断是否发生了信号，而是必须告诉内核：在此信号发生时，请执行xx操作 - 在某个信号出现是，可以告诉内核按 3 中方式之一对其进行处理，称为信号处理或信号动作 - 忽略此信号 - 绝大多数信号都可以按照这种方式进行处理，但是除了 SIGKILL 和 SIGSTOP。因为这两种信号想内核和超级用户提供了终止进程的可靠方法 - 如果忽略某些由硬件异常产生的信号（如非法内存引用或除以0），则进程的运行行为是未定义的。 - 捕捉信号 - 为了做到这一点，要通知内核在某种信号发生时，调用一个用户函数。在用户函数中，可执行用户希望对这种事件进行的处理。 - 不能捕捉 SIGKILL 和 SIGSTOP 信号 - 执行系统默认动作 - “点” 表示系统是否支持此信号，终止 &#43; core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。 ![“点” 表示系统是否支持此信号，终止 &#43; core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png) - core 文件 - 阻止产生 core 文件的6中情况 - 进程是设置用户 ID 的，而且当前用户并非程序文件的所有者。 设置用户 ID的：某些程序可能被设计为以特定的用户身份运行，即使它们被另一个用户启动。这可以通过设置程序的 setuid 位来实现。setuid位是一个特殊的权限位，它允许程序以文件所有者的权限运行，而不仅仅是启动它的用户的权限。 chomod 命令可以用来设置 setuid 位： chmod u&#43;s &amp;lt;filename&amp;gt; - 进程是设置组 ID 的，而且当前用户并非该程序文件的组所有者 - 用户没有写当前工作目录的权限 - 该文件已存在，而且用户对该文件没有写权限 - 该文件太大（超过了 RLIMIT_CORE 限制） - 上图的信号解释 - ![46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png](images/46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png) - ![adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png](images/adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png) - ![baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png](images/baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png) - ![449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png](images/449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png) - ![567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png](images/567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png) - ![64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png](images/64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png) - ![5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png](images/5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png) - ![8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png](images/8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png) - ![d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png](images/d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png) - ![7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png](images/7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png) - 不同方式启动的进程的的不同处理方式 - 该进程是正常启动的：所有信号的状态都是系统默认或忽略 - 通过 exec 系统调用启动的进程：将原本进程设置为要捕捉的信号设置为默认行为 - 通过 fork 创建的进程：子进程继承父进程的信号处理方式 - 函数 signal - 函数原型 ![函数原型](images/5c8deafa9a3dc9910e804216ef23ad09a985375c753af8d5f6d2c5a115bab1f9.png) - signum 是信号编号 - func 的值 - SIG_IGN - 忽略此信号 - SIG_DFL - 系统默认动作 - 接收到此函数调用的函数地址 - 此函数被称为信号处理程序（signal handler）或信号捕捉函数（signal-catching function） - signal 由于历史原因，被认为是不可靠的 - 不可靠是指：信号可能会丢失，同时，进程对信号的控制能力也很差 - 中断的系统调用 - 如果继承在执行一个低速系统调用而阻塞期间捕捉到一个信号，则该系统调用就被中断不在继续执行。该系统调用返回出错，并将 errno设置为 EINTR - 低速系统调用 - 低速系统调用是可能会使进程永远阻塞的一类系统调用 - 包括 - 如果某些类型文件（如读管道、终端设备和网络设备）的数据不存在，则读操作可能会使调用者永远阻塞 - 如果这些数据不能被相同的类型文件立即接受，则写操作可能会使调用者永远阻塞，例如写管道 - 在某种条件发生之前打开某些类型文件，可能会发生阻塞（例如要打开一个终端设备，需要先等待与之连接的调制解调器应答） - pause 函数（按照定义，它使调用进程休眠直至捕捉到一个信号）和 wait函数 - 某些 ioctl 操作 - 某些进程间通信函数 - 自动重启的系统调用 - 所谓的重启是类似于这样的行为：重新执行被中断的系统调用 - 自动重启的系统调用 - ioctl - read - readv - write - writev - wait - waitpid - 不同标准之间的差异 ![不同标准之间的差异](images/044118c78c6bb04236e1a24cc04ad7a7b7efe266019fab2fb486369f89af4cff.png) - 不同系统的不同行为： ![不同系统的不同行为：](images/ab032c6ac335c292ef8e9851df343957c39332a361dbbbad798de8090145f732.png) - 可重入函数 - 当进程捕捉到信号时，进程正在执行的正常指令序列就被信号处理程序临时中断，首先去执行信号处理程序中的指令。 - 如果从信号处理程序中返回（处理程序没有调用 exit 函数等函数），则继续执行正常指令 - 上述过程中，有一个问题：如果进程只在执行 malloc，而此时刚好捕捉到一个信号，然后，从信号处理程序中又调用 malloc，就有可能会对进程造成破坏：因为malloc通常为它所分配的存储区维护一个链表，而执行信号处理程序时，进程可能正在更改此链表 - 上述的例子说明 malloc 不是一个可重入函数 - 可重入函数（异步信号安全的 async-signal safe） - Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数 ![Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数](images/f922e27d2c33539826dcd32a604303410a1e54532d72131e48e6445d0d311494.png) - 类似的原因，我们应该在信号处理程序中保存 errno 全局变量，在信号处理程序最后恢复其值 - SIGCLD vs SIGCHILD - SIGCLD 是 System V 的一个信号名 - 如果主进程明确地将该信号设置为 SIG_IGN，则主进程的子进程将不产生僵死进程。（虽然此信号的默认配置也是忽略，但是，不会有上述语义）。 如果主进程随后调用一个 wait 函数，那么它将阻塞直到所有子进程都终止，然后该 wait 会返回 -1，并将 errno 设置为 ECHILD - 僵死进程 - 僵死进程：已经完成执行但尚未被其父进程回收其进程描述符的进程。 - 在Unix和类Unix系统中，当一个子进程完成其任务并退出时，它的进程描述符、打开的文件描述符和其它一些信息仍然保留在系统中，直到父进程调用wait()或waitpid()系统调用来读取子进程的信息。如果父进程没有调用这些系统调用，子进程就会变成僵死状态，占用系统资源但不执行任何操作。 - 僵死进程不会消耗CPU资源，但它们会占用进程表中的一个条目，如果系统中有大量的僵死进程，可能会影响系统性能。通常，系统的init进程会定期清理这些僵死进程，回收它们的资源。如果init进程本身出现问题，可能会导致僵死进程无法被回收，这时可能需要手动干预或重启系统来解决。 - 相当于是子进程正常情况下完成执行之后就会变成僵死进程，需要主进程调用 wait 或者 waitpid 函数来回收子进程的进程描述符，但是，现在子进程不会进入僵死状态了，所以，会导致主进程 调用 wait 会出错。 - 如果将 SIGCLD 的配置设置为捕捉，则内核立刻检查是否有子进程准备好被等待，如果是这样，则调用 SIGCLD 处理程序。 - SIGCHILD 是 BSD 的信号名 - 子进程状态改变后产生此信号，父进程需要调用一个 wait 函数来检测发生了什么 - POSIX 采用了 BSD 的SIGCHLD信号语义 - 可靠信号术语及其语义 - 当信号的事件发生时，内核在进程表中以某种方式设置一个标志。当对信号采取这种上述行为时，我们就说向进程递送了一个信号。 - 在信号产生（generation）和递送（delivery）之间的时间间隔内，称信号是未决的（pending） - 阻塞信号递送 - 每个进程都有一个信号屏蔽字（signal mask），它规定了当前要阻塞递送到该进程的信号集。对于每种可能得信号，该屏蔽字都有一位与之对应。对于某种信号，若其对应位都已设置，则它当前是被阻塞的。 - 进程可以调用 sigprocmask来检测和更改当前信号屏蔽字 - 如果为进程产生了一个阻塞的信号，而且对该信号的动作是系统默认动作或捕捉该信号，则为该进程将此信号保持为未决状态，直到该进程对此信号解除了阻塞，或者将对此信号的动作更改为忽略。 - 调用 sigpending 函数可以判定哪些信号时设置为阻塞并处于未决状态的 - 内核在递送一个原来被阻塞的信号给进程时（而不是在产生该信号时）才决定对它的处理方式。 - POSIX.1 定义了一个新的数据类型 sigset_t，可以容纳一个信号集，避免了一个整形的二进制位数小于信号的数量 - kill and raise 函数 - kill - 将信号发送给进程或者进程组 - pid 参数的 4 中不同情况 - pid &amp;gt; 0 - 将该信号发送给进程 ID 为 pid 的进程 - pid == 0 - ![d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png](images/d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png) - pid &amp;lt; 0 - ![b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png](images/b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png) - pid == -1 - ![42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png](images/42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png) - 上述权限认证的基本规则 - 对于非超级用户，基本规则是发送者实际用户 ID 或有效用户 ID必须等于接受者的实际用户 ID或有效用户 ID - 如果实现支持_POSIX_SAVED_IDS（如POSIX.1现在要求的那样），则检查接收者的保存设置用户ID（而不是有效用户ID）。 - 对权限进行测试时也有一个特例：如果被发送的 信号是SIGCONT，则进程可将它发送给属于同一会话的任一其他进程。 - signo 为 0 - POSIX.1 将信号编号为 0 的信号定义为一个空信号 - 如果 signo == 0，则kill执行正常的错误检查，但是不发送信号。 - 这常用来确定一个特定的进程是否存在。如果向一个不存在的进程发送空信号，则 kill 返回 -1, errno = ESRCH - 如果调用kill来为调用者产生信号，如果该该信号不是阻塞的，则在kill调用返回之前该信号就会被递送到该进程中去了 - raise - 允许进程向自身发送信号 - 函数原型（2个） ![函数原型（2个）](images/5faae524beffaaeedc49e231b6ac6fbf8d479e8b4cabc437d69af6900ad80e21.png) - alarm and pause 函数 - alarm ![alarm](images/4309a3c03e7471610d217aeefa1dc1de04b5a096e9e496f2a27e8f4b3c659ed5.png) - 可以设置一个定时器（闹钟时间），在将来的某个时刻该定时器会超时，产生一个 SIGALRM 信号。 - 每个进程只能有一个闹钟时间。 - 如果在调用alarm时，之前已为该进程注册的闹钟时间还没有超时，则该闹钟时间的余留值作为本次alarm 函数调用的值返回。以前注册的闹钟时间则被新值代替。 - 如果有以前注册的尚未超过的闹钟时间，而且本次调用的 seconds 值是0，则取消以前的闹钟时间，其余留值仍作为alarm 函数的返回值。 - pause ![pause](images/6dd3a2e7b0612a9765297411bb429ccfc9d094e6816d97a6c9d34d3935d74580.png) - 使调用进程挂起直至捕捉到一个信号 - 只有执行了一个信号处理程序并从其返回时，pause 才返回。在这种情况下，pause返回-1， errno 设置为 EINTR。 - 信号集 - 处理信号集的函数 - ![4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png](images/4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png) - sigemptyset - 初始化有由set 指向的信号集，清除其中的所有信号 - sigfillset - 初始化由set指向的信号集，使其包括所有的信号 - sigaddset 和 sigdelset - 从信号集中添加或删除信号 - 对于所有以信号集为参数的函数，总是以信号集地址进行参数传递 - sigprocmask 函数 - 函数原型 ![函数原型](images/4d762a92af60cfde45f5c44702134b517135925be539fde26101746491a1b395.png) - oset - 如果 oset 是非空指针，那么进程的当前信号屏蔽字通过 oset 返回 - set - 如果 set 是一个非空指针，则参数 how 指示如何修改当前信号屏蔽字 - how - how的可能取值 ![how的可能取值](images/48bebfbd949289db2bc7b76643cb5791a75afabc9a2b8fab3e3c284dd701314a.png) - 注意事项 - 在调用 sigprocmask后如果有任何未决的、不再阻塞的信号，则在 sigprocmask返回前，至少将其中之一递送给该进程。 - ![aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png](images/aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png) - sigpending 函数 - 函数原型 ![函数原型](images/cf10a29ae5f2a4f643fbf47299c7633257f313b7643e20658ca6f15724f7b7a0.png) - sigpending 函数返回一信号集，对于调用进程而言，其中的各信号是阻塞不能递送的，因而也一定是当前未决的。该信号集通过set参数返回。 - sigaction 函数 - 函数原型 ![函数原型](images/266b819769786cc78c2991eaa5ef020f70fa39cff27d31f5b6161575c5086f02.png) - sigaction函数的功能是检查或修改（或检查并修改）与指定信号相关联的处理动作。此函数取代了UNIX早期版本使用的signal函数 - 参数signo 是要检测或修改其具体动作的信号编号。 - 若act指针非空，则代表要修改 signo 的动作。 - 如果oact指针非空，则系统经由oact指针返回signo信号的上一个动作。 - sigacton 结构体 - ![afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png](images/afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png) - 当更改信号动作时： 如果sa_handler字段包含一个信号捕捉函数的地址（不是SIG_IGN或者SIG_DFL），则sa_mask 字段代表要将这一个信号集，在调用该信号捕捉函数之前，追加到进程的信号屏蔽字中去。仅当从信号捕捉函数返回时再将进程的信号屏蔽字恢复为原先的值。 - 这样，在调用信号处理程序时就能阻塞某些信号。在信号处理程序被调用时，操作系统建立的新的信号屏蔽字包含了该处理程序对应的信号（这是自动完成的，可以通过设置 SA_NODEFER 来取消这种机制）。因此保证了在处理一个给定的信号时，如果这种信号再次发生，那么它会被阻塞到对前一个信号的处理结束为止 - sa_flags 指定了对信号进行处理的各个选项 - ![232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png](images/232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png) - sa_sigaction 是一个替代的信号处理程序 - 在sigaction 结构体中使用了 SA_INFO标志时，调用该信号处理程序 - ![4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png](images/4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png) - siginfo结构包含了信号产生原因的有关信息 - siginfo结构体定义 ![siginfo结构体定义](images/7ca0738176dfeaa23beeff9d8d7516e6a3a44310be8ae81d7051c8739218376e.png) - 各种信号的 si_code 值 ![各种信号的 si_code 值](images/7652ad2d8d10400acafa4c10da8578821369ff5a0c34aa3a6eb8d09aceebe97c.png) - context 无类型指针可以被强制转换为 ucontext_t 类型结构，该结构表示信号传递是的上下文 - 至少包含以上字段 ![至少包含以上字段](images/351258e8f38abac7015daa470ad9ecb5d37d5722cf2bb9689dea998b33128800.png) - uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员 ![uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员](images/487169316baf451df748cabd39efcf75f4fa6760d100991a46c7919c59bf21dc.png) - 当实现支持实时信号扩展时，用SA_SIGINFO标志建立的信号处理程序将造成信号可靠地排队。一些保留信号可由实时应用使用。如果信号由sigqueue 函数产生，那么siginfo结构能包含应用特有的数据 - sigaction 实现 signal 函数 - 实现 ![实现](images/1f85fd5dc8426809ea4faa1ff2ecc488a4d12abae5841604a4923b49f7ad656c.png) - 不希望重启动 SIGALRM 信号中断的系统调用的原因是希望可以使用该信号来对 I/O操作设置时间限制。需要注意的是，glic中没有此行为 - SA_INTERRUPT 此标志使系统调用被中断后不再重新启动 - 如果信号处理程序时用 sigaction 设置的，则默认不会重新启动系统调用 - sigsetjmp and siglongjmp 函数 - 调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？ ![调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？](images/4a0224856a36187b2861cf3483286a096ce2fcce50a3b91163b253295723c736.png) - 为了允许两种形式并存，POSIX.1 并没有指定 setjmp 和1ongjmp 对信号屏蔽字的作用，而是定义了两个新函数 sigsetjmp 和 siglongjmp。 在信号处理程序中进行非局部转移时应当使用这两个函数。 - 函数原型 ![函数原型](images/3bc4b797a5e711ee912a68c1a849acb3780917af538db669537a527dbbe720b4.png) - 如果 savemask 非零，则 sigsetjmp在env中保存进程的当前信号屏蔽字。 - 如果非零的 savemask 的sigsetjmp 调用已经保存了env，则siglongjmp从其中恢复保存的信号屏蔽字 - 调用siglongjmp函数时，就会第二次调用sigsetjmp，而此时，sigsetjmp 就会恢复它原本保存的信号屏蔽字 - 示例： ![示例：](images/546cc1a1c67b52fdd90fd561af2bea7edc83e6c6d31abe567ae7baa09f435529.png) - 注意到，其中有一个volatile sig_atomic_t 的 canjmp 全局变量 - 只要在信号处理程序中调用 siglongjmp就应该使用这种技术：信号处理程序中检测此变量，仅当它为非0值时才调用siglongjmp。 - 这提供了一种保护机制，使得在jmpbuf（跳转缓冲）尚未由 sigsetjmp 初始化时，防止调用信号处理程序。（在本程序中，siglongjmp 之后程序 很快就结束，但是在较大的程序中，siglongjmp 之后的较长一段时间内，信号处理程序可能仍旧被设置然后被内核调用，这时就需要很好的安全保障）。 - 如果sigsetjmp尚未初始化jmpbuf，那么就不能保存信号屏蔽字，就会产生问题 - 在写 sig_atomic_t 这种类型的变量时不会被中断：这意味着在具有虚拟存储器的系统上，这种变量不会跨越页边界，可以用一条机器指令对其进行访问 - 这种类型的变量总是包括ISO类型修饰 volatile，其原因是：该变量将由两个不同的控制线程--main函数和异步执行的信号处理程序访问 - 程序执行流程： ![程序执行流程：](images/5523c6ebd872d7b6f8fcc1be475a9ebb68fdd8264b6a426be51314117740ca7a.png) - sigsuspend 函数 - 背景 - 如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做 ![如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做](images/e15adbd93f8bc7745ea247bde204b531f23cef9f15809242825096fdfe143603.png) - 但是，如果信号刚好发生在 SIGINT 已经解除阻塞了但是还没有执行 pause 的时刻，那么，这个时候这个信号就会丢失，可能造成进程永久阻塞 - 为了解决这个问题，需要在一个原子操作中恢复信号屏蔽字，然后使进程休眠：这就是suspend 函数提供的功能 - 函数原型 ![函数原型](images/448f0cd75f4a3e9d98a88fb3389fd475d031477ece0b8b7c2b7712fad7d1e7a5.png) - 进程的信号屏蔽字设置为 sigmask 指向的值 - 设置sigmask相当于是设置哪些信号可以唤醒sigsuspend - 在捕捉到一个信号或发生了一个会终止该进程的信号之前，该进程会被挂起 - 如果捕捉到一个信号而且从该信号处理处理程序返回，则 sigsuspend 返回并总是返回 -1，并将该进程的信号屏蔽字设置为调用 suspend 之前的值 - 实现信号临界区 ![实现信号临界区](images/991096a4ae16ebefcc0673ab5ec0536398e5a09155491ceb1ef620b683596870.png) - 输出如下 ![输出如下](images/e4aa87fb7d506a3aea0c25863cbdc86907d29e48b1752520bc0b16a18b12dc78.png) - 在临界区内，sigsuspend 捕捉到 SIGITN 信号，并且信号处理程序成功返回，所以，将进程唤醒 - 注：pr_mask 函数打印信号屏蔽字的值 - abort 函数 - 函数原型 ![函数原型](images/30f7466aece7618fd3592d0443440249541fe46a80dcd636fd198d15e95736dd.png) - abort 函数使程序异常终止 - abort 函数将 SIGABRT 信号发送给调用进程 - 让进程捕捉 SIGABRT 的意图是：让进程终止之前由其执行所需的清理操作。如果进程不在信号处理程序中终止自己，POSIX.1 声明当信号处理程序返回时，abort 终止该进程 - system 函数 - 函数实现 ![函数实现](images/f21e57abf33ba0b591819e7aebe650673fdedc1b635e33c686b985506f1b4ef7.png) - 为什么要在父进程中忽略SIGINT和SIGQUIT信号？ - 因为如果不这样做，父子进程会都会收到SIGINT和SIGQUIT信号（因为这两者都属于同一个前台进程组，而按住CTRL &#43; c 产生的 SIGINT 信号会发送给前台进程组中的所有进程），而system函数调用本身就放弃了控制权，等待子进程结束 - 为什么父进程中要阻塞 SIGCHLD信号？ - POSIX.1说明，在SIGCHLD未决期间，如若wait或waitpid返回了子进程的状态，那么SIGCHLD 信号不应递送给该父进程，除非另一个子进程的状态也可用 - sleep &amp; nanosleep &amp; clock_nanosleep 函数 - sleep ![sleep](images/1c22695911acfe72a5ac25894248a7c6fb3e83b19a0cc613d5c82ef6889c21d4.png) - 此函数使调用进程被挂起直到满足下面两个条件之一 - 经过了seconds 所指定的墙上时钟时间 - 用进程捕捉到一个信号并从信号处理程序返回 - nonosleep ![nonosleep](images/c528f0c6cfa31672f553ace0686b21b0c1c2907674aba1b62622d97ad3d3b140.png) - 与 sleep 相似，但是提供了纳秒级的精度 - 这个函数挂起调用进程，直到要求的时间已经超时画着某个信号中断了该函数 - reqtp 参数用秒和纳秒来指定需要休眠的时间长度 - 如果某个信号中断了休眠，进程并不会终止，而是设置 remtp 参数指向的 timespec 结构为未休眠完的时间长度 - 如果对位休眠完的事件并不感兴趣，可以设置为 NULL - clock_nanosleep ![clock_nanosleep](images/97b79fefb37ecc5091da1e584da961bb88959e3fd2c9a3f4531074addfe92eac.png) - 系统可以有多个时钟，所以，可以针对特定的时钟来挂起调用线程 - flags 参数用于控制延迟是相对的还是绝对的 - flags = 0 表示休眠时间是相对的。例如希望休眠的时间长度 - flags = TIMER_ABSTIME 表示休眠时间是绝对的。例如希望休眠到时钟到达某个特定的时间，这个特定的时间有 reqtp 参数指定 - sigqueue 函数 - 函数原型 ![函数原型](images/32098bfb0f9036ee7365030faf87feff9c9749f373847b10acf167bc1994c87b.png) - 如何使用 sigqueue 函数？ - 1\. 使用 sigaction 函数安装信号处理程序时指定 SA_SIGINFO 标志。如果没有给出这个标志，信号会延迟，但信号是否进入队列要取决于具体的实现 - 2\. 在 sigaction 结构的 sa_sigaction 成员（而不是 sa_handler 字段）提供信号处理程序 - 3\. 使用 sigqueue 函数发送信号 - sigqueue 只能把信号发送给单个进程，可以使用 value 参数向信号处理程序传递整数或者指针值。除此之外，其余与 kill 函数相似 - 注意 - 在作业控制信号间有某些交互。当对一个进程产生4种停止信号（SIGTSTP、SIGSTOP、SIGTTIN或SIGTTOU）中的任意一种时，对该进程的任一未决SIGCONT信号就被丢弃。与此类似，当对一个进程产生SIGCONT信号时，对同一进程的任一未决停止信号被丢弃。 - 如果进程是停止的，则SIGCONT的默认动作是继续该进程；否则忽略此信号。通常，对该信号无需做任何事情。当对一个停止的进程产生一个SIGCONT信号时，该进程就继续，即使该信号是被阻塞或忽略的也是如此。">
+  <meta itemprop="wordCount" content="896">
+
+<title>信号 | Cline&#39;s Blog</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/">
+<link rel="stylesheet" href="/book.min.f33e2fcae268b3e38e7ce51bd3fc7e55dfb8a73923461855109e1b22515a3cf6.css" integrity="sha256-8z4vyuJos&#43;OOfOUb0/x&#43;Vd&#43;4pzkjRhhVEJ4bIlFaPPY=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.b3b1dff44933039d6756819b1a5cd68b668c8285eaf150d2481af3e3307ecb08.js" integrity="sha256-s7Hf9EkzA51nVoGbGlzWi2aMgoXq8VDSSBrz4zB&#43;ywg=" crossorigin="anonymous"></script>
+
+
+<link rel="alternate" type="application/rss+xml" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/index.xml" title="Cline's Blog" />
+
+  <link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+onload="renderMathInElement(document.body,{
+  delimiters: [
+    {left: '$$', right: '$$', display: true},
+    {left: '$', right: '$', display: false},
+    {left: '\\(', right: '\\)', display: false},
+    {left: '\\[', right: '\\]', display: true}
+  ]
+});"></script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/markmap-toolbar@0.18.12/dist/style.css">
+
+<script>
+  window.markmap = window.markmap || {};
+  window.markmap.autoLoader = Object.assign(
+    {},
+    window.markmap.autoLoader || {},
+    { manual: true }
+  );
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/markmap-autoloader@0.18.12"></script>
+<script>
+  (function () {
+    function convertMarkmapBlocks() {
+      var codeBlocks = document.querySelectorAll('pre > code.language-markmap');
+      codeBlocks.forEach(function (code) {
+        var pre = code.parentElement;
+        if (!pre || pre.dataset.markmap === 'converted') return;
+        var wrapper = document.createElement('div');
+        wrapper.className = 'markmap';
+        wrapper.textContent = code.textContent || '';
+        pre.dataset.markmap = 'converted';
+        pre.replaceWith(wrapper);
+      });
+    }
+
+    function renderMarkmaps() {
+      if (window.markmap &&
+          window.markmap.autoLoader &&
+          typeof window.markmap.autoLoader.renderAll === 'function') {
+        window.markmap.autoLoader.renderAll();
+      } else {
+        window.requestAnimationFrame(renderMarkmaps);
+      }
+    }
+
+    function initMarkmap() {
+      convertMarkmapBlocks();
+      renderMarkmaps();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initMarkmap);
+    } else {
+      initMarkmap();
+    }
+  })();
+</script>
+
+<style>
+pre > code.language-markmap {
+  display: none;
+}
+.markmap {
+  min-height: var(--markmap-min-height, 420px);
+}
+.markmap svg.markmap {
+  min-height: inherit;
+  width: 100%;
+  height: 100%;
+}
+.markmap img {
+  max-width: 420px;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+}
+svg.markmap text {
+  fill: var(--body-font-color, #e9ecef);
+}
+svg.markmap foreignObject,
+svg.markmap foreignObject div {
+  color: var(--body-font-color, #e9ecef) !important;
+  fill: var(--body-font-color, #e9ecef) !important;
+}
+svg.markmap .markmap-foreign {
+  color: var(--body-font-color, #e9ecef) !important;
+}
+</style>
+
+
+</head>
+<body dir="ltr" class="book-kind-section book-type-docs">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Cline&#39;s Blog</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c789560c5059a6ac73733d4781efdb32" class="toggle"  />
+    <label for="section-c789560c5059a6ac73733d4781efdb32" class="flex">
+      <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/" class="">
+        数据结构与算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-29655e2c0d4dc28f7de3eddc246b74a8" class="toggle"  />
+    <label for="section-29655e2c0d4dc28f7de3eddc246b74a8" class="flex">
+      <a role="button" class="">
+        算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-419514e3842fef1c4f9a7bd9fbafd85d" class="toggle"  />
+    <label for="section-419514e3842fef1c4f9a7bd9fbafd85d" class="flex">
+      <a role="button" class="">
+        排序算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E6%8F%92%E5%85%A5%E6%8E%92%E5%BA%8F/" class="">
+      插入排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E9%80%89%E6%8B%A9%E6%8E%92%E5%BA%8F/" class="">
+      选择排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%86%92%E6%B3%A1%E6%8E%92%E5%BA%8F/" class="">
+      冒泡排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BD%92%E5%B9%B6%E6%8E%92%E5%BA%8F/" class="">
+      归并排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%B8%8C%E5%B0%94%E6%8E%92%E5%BA%8F/" class="">
+      希尔排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%A0%86%E6%8E%92%E5%BA%8F/" class="">
+      堆排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BF%AB%E9%80%9F%E6%8E%92%E5%BA%8F/" class="">
+      快速排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f3a690d587b5154a4be0b506bfa14778" class="toggle"  />
+    <label for="section-f3a690d587b5154a4be0b506bfa14778" class="flex">
+      <a role="button" class="">
+        线性时间排序</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E6%A1%B6%E6%8E%92%E5%BA%8F/" class="">
+      桶排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E5%9F%BA%E6%95%B0radix%E6%8E%92%E5%BA%8F/" class="">
+      基数（radix）排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E8%AE%A1%E6%95%B0%E6%8E%92%E5%BA%8F/" class="">
+      计数排序</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-39c6304eb1347c5e42e2c312faa76fad" class="toggle"  />
+    <label for="section-39c6304eb1347c5e42e2c312faa76fad" class="flex">
+      <a role="button" class="">
+        相向双指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%80%9D%E8%B7%AF/" class="">
+      思路</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-25bd632a71f1ce8b9c8587551ad805ec" class="toggle"  />
+    <label for="section-25bd632a71f1ce8b9c8587551ad805ec" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      两数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%89%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      三数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9B%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      四数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%89%E6%95%88%E4%B8%89%E8%A7%92%E5%BD%A2%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      有效三角形的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E7%9B%9B%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AE%B9%E5%99%A8/" class="">
+      盛最多的容器</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7cff68568693e11a934104dd6a9a5b11" class="toggle"  />
+    <label for="section-7cff68568693e11a934104dd6a9a5b11" class="flex">
+      <a role="button" class="">
+        滑动窗口（同向双指针）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-46684423e97412e0903c158a1d94f904" class="toggle"  />
+    <label for="section-46684423e97412e0903c158a1d94f904" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%95%BF%E5%BA%A6%E6%9C%80%E5%B0%8F%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      长度最小的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%97%A0%E9%87%8D%E5%A4%8D%E5%AD%97%E7%AC%A6%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E4%B8%B2/" class="">
+      无重复字符的最长子串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B9%98%E7%A7%AF%E5%B0%8F%E4%BA%8E-k-%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      乘积小于 K 的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%9A-k-%E4%B8%AA%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      最多 K 个重复元素的最长子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%B0%86-x-%E5%87%8F%E5%88%B0-0-%E7%9A%84%E6%9C%80%E5%B0%8F%E6%93%8D%E4%BD%9C%E6%95%B0/" class="">
+      将 x 减到 0 的最小操作数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%89%BE%E5%88%B0%E6%9C%80%E9%95%BF%E7%9A%84%E5%8D%8A%E9%87%8D%E5%A4%8D%E5%AD%90%E5%AD%97%E7%AC%A6%E4%B8%B2/" class="">
+      找到最长的半重复子字符串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E8%BF%9E%E7%BB%AD1%E7%9A%84%E4%B8%AA%E6%95%B0-iii/" class="">
+      最大连续1的个数 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%B0%8F%E8%A6%86%E7%9B%96%E5%AD%90%E4%B8%B2/" class="">
+      最小覆盖子串</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="toggle"  />
+    <label for="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="flex">
+      <a role="button" class="">
+        二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8545dd97fc7810f9c1e523b997ba2621" class="toggle"  />
+    <label for="section-8545dd97fc7810f9c1e523b997ba2621" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-d512583c73d2adcde78f4617e9137916" class="toggle"  />
+    <label for="section-d512583c73d2adcde78f4617e9137916" class="flex">
+      <a role="button" class="">
+        二分答案</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/h-%E6%8C%87%E6%95%B0-ii/" class="">
+      H 指数 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E7%A4%BC%E7%9B%92%E7%9A%84%E6%9C%80%E5%A4%A7%E7%94%9C%E8%9C%9C%E5%BA%A6/" class="">
+      礼盒的最大甜蜜度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E6%9C%80%E5%B0%8F%E5%8C%96%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      最小化数组中的最大值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58170321de0a3085860e3f61a7961a70" class="toggle"  />
+    <label for="section-58170321de0a3085860e3f61a7961a70" class="flex">
+      <a role="button" class="">
+        无序数组的二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E5%B3%B0%E5%80%BC/" class="">
+      寻找峰值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%B0%8F%E5%80%BC/" class="">
+      寻找旋转排序数组中的最小值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%90%9C%E7%B4%A2%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84/" class="">
+      搜索旋转排序数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4022ccc4c97df067aededf2f151d55c7" class="toggle"  />
+    <label for="section-4022ccc4c97df067aededf2f151d55c7" class="flex">
+      <a role="button" class="">
+        链表相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ca2c340f1e8f85be2851d59cbe2968af" class="toggle"  />
+    <label for="section-ca2c340f1e8f85be2851d59cbe2968af" class="flex">
+      <a role="button" class="">
+        反转链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e720e505e3b8bf0dcf67564af0f66c46" class="toggle"  />
+    <label for="section-e720e505e3b8bf0dcf67564af0f66c46" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      反转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E7%9B%B8%E5%8A%A0-ii/" class="">
+      两数相加 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8-ii/" class="">
+      反转链表 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/k-%E4%B8%AA%E4%B8%80%E7%BB%84%E7%BF%BB%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      K 个一组翻转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-1fbd5fb984c80296ba8aa709d5af148c" class="toggle"  />
+    <label for="section-1fbd5fb984c80296ba8aa709d5af148c" class="flex">
+      <a role="button" class="">
+        快慢指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7b3d808bbed524a213eb9ba13b022bdc" class="toggle"  />
+    <label for="section-7b3d808bbed524a213eb9ba13b022bdc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%87%8D%E6%8E%92%E9%93%BE%E8%A1%A8/" class="">
+      重排链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9E%E6%96%87%E9%93%BE%E8%A1%A8/" class="">
+      回文链表</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-495d8f706b49ec63ca54e87a2bca785c" class="toggle"  />
+    <label for="section-495d8f706b49ec63ca54e87a2bca785c" class="flex">
+      <a role="button" class="">
+        前后指针 AND 删除链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88%E9%A2%98%E7%9B%AE%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E7%9A%84%E5%80%92%E6%95%B0%E7%AC%AC-n-%E4%B8%AA%E8%8A%82%E7%82%B9/" class="">
+      前后指针（题目：删除链表的倒数第 N 个节点）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E8%8A%82%E7%82%B9/" class="">
+      删除链表中的节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0/" class="">
+      删除排序链表中的重复元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0-ii/" class="">
+      删除排序链表中的重复元素 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E4%BB%8E%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%A7%BB%E9%99%A4%E8%8A%82%E7%82%B9/" class="">
+      从链表中移除节点</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-02de419e11af9e5b56531aec52f5d995" class="toggle"  />
+    <label for="section-02de419e11af9e5b56531aec52f5d995" class="flex">
+      <a role="button" class="">
+        二叉树相关算法（递归）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E9%80%92%E5%BD%92/" class="">
+      递归</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c892f149296fed7225535d4aff843554" class="toggle"  />
+    <label for="section-c892f149296fed7225535d4aff843554" class="flex">
+      <a role="button" class="">
+        普通二叉树</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="toggle"  />
+    <label for="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E6%B7%B1%E5%BA%A6/" class="">
+      二叉树的最大深度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%9B%B8%E5%90%8C%E7%9A%84%E6%A0%91/" class="">
+      相同的树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%AF%B9%E7%A7%B0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      对称二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%B9%B3%E8%A1%A1%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      平衡二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%8F%B3%E8%A7%86%E5%9B%BE/" class="">
+      二叉树的右视图</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%B7%AF%E5%BE%84%E6%80%BB%E5%92%8C/" class="">
+      路径总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%9E%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的垂序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%BF%BB%E8%BD%AC%E7%AD%89%E4%BB%B7%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      翻转等价二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%87%BA%E7%8E%B0%E6%AC%A1%E6%95%B0%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AD%90%E6%A0%91%E5%85%83%E7%B4%A0%E5%92%8C/" class="">
+      出现次数最多的子树元素和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%8A%82%E7%82%B9%E4%B8%8E%E5%85%B6%E7%A5%96%E5%85%88%E4%B9%8B%E9%97%B4%E7%9A%84%E6%9C%80%E5%A4%A7%E5%B7%AE%E5%80%BC/" class="">
+      节点与其祖先之间的最大差值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E5%88%B0%E5%8F%B6%E8%B7%AF%E5%BE%84%E4%B8%8A%E7%9A%84%E4%B8%8D%E8%B6%B3%E8%8A%82%E7%82%B9/" class="">
+      根到叶路径上的不足节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E5%89%8D%E5%BA%8F%E4%B8%8E%E4%B8%AD%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从前序与中序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%B8%AD%E5%BA%8F%E4%B8%8E%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从中序与后序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E6%8D%AE%E5%89%8D%E5%BA%8F%E5%92%8C%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      根据前序和后序遍历构造二叉树</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7f7d57604733c76ae7c772a133e65d87" class="toggle"  />
+    <label for="section-7f7d57604733c76ae7c772a133e65d87" class="flex">
+      <a role="button" class="">
+        二叉搜索树（DFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91/" class="">
+      二叉搜索树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="toggle"  />
+    <label for="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E8%8C%83%E5%9B%B4%E5%92%8C/" class="">
+      二叉搜索树的范围和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%9A%84%E4%BC%97%E6%95%B0/" class="">
+      二叉搜索树中的众数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%AC%AC-k-%E5%B0%8F%E7%9A%84%E5%85%83%E7%B4%A0/" class="">
+      二叉搜索树中第 K 小的元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E5%AD%90%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E9%94%AE%E5%80%BC%E5%92%8C/" class="">
+      二叉搜索子树的最大键值和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="toggle"  />
+    <label for="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="flex">
+      <a role="button" class="">
+        二叉树的最近公共祖先</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88lca/" class="">
+      最近公共祖先（LCA）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0445ad4c3202a3d467d0d55f36fe747c" class="toggle"  />
+    <label for="section-0445ad4c3202a3d467d0d55f36fe747c" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉搜索树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E6%B7%B1%E5%8F%B6%E8%8A%82%E7%82%B9%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      最深叶节点的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E5%88%B0%E5%8F%A6%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E6%AF%8F%E4%B8%80%E6%AD%A5%E7%9A%84%E6%96%B9%E5%90%91/" class="">
+      从二叉树一个节点到另一个节点每一步的方向</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2caa0ce10315b500312f9b254653502f" class="toggle"  />
+    <label for="section-2caa0ce10315b500312f9b254653502f" class="flex">
+      <a role="button" class="">
+        二叉树的层序遍历（BFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E5%B9%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%90%9C%E7%B4%A2bfs/" class="">
+      广度优先搜索（BFS）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0e234b52440f57738100513cbb7d3cff" class="toggle"  />
+    <label for="section-0e234b52440f57738100513cbb7d3cff" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的层序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E6%89%BE%E6%A0%91%E5%B7%A6%E4%B8%8B%E8%A7%92%E7%9A%84%E5%80%BC/" class="">
+      找树左下角的值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86-ii/" class="">
+      二叉树的层序遍历 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%A0%82%E5%85%84%E5%BC%9F%E8%8A%82%E7%82%B9-ii/" class="">
+      二叉树的堂兄弟节点 II</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33dc4bc01086298ece980137b06948ea" class="toggle"  />
+    <label for="section-33dc4bc01086298ece980137b06948ea" class="flex">
+      <a role="button" class="">
+        回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E5%9B%9E%E6%BA%AF%E4%B8%8E-dfs/" class="">
+      回溯与 DFS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-adac7ade3f0612f174212695f818a57a" class="toggle"  />
+    <label for="section-adac7ade3f0612f174212695f818a57a" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ed707be896060952f77fdec3d8eceefa" class="toggle"  />
+    <label for="section-ed707be896060952f77fdec3d8eceefa" class="flex">
+      <a role="button" class="">
+        子集型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%94%B5%E8%AF%9D%E5%8F%B7%E7%A0%81%E7%9A%84%E5%AD%97%E6%AF%8D%E7%BB%84%E5%90%88/" class="">
+      电话号码的字母组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%90%E9%9B%86/" class="">
+      子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2/" class="">
+      分割回文串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%97%E6%AF%8D%E5%A4%A7%E5%B0%8F%E5%86%99%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      字母大小写全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%B1%82%E4%B8%80%E4%B8%AA%E6%95%B4%E6%95%B0%E7%9A%84%E6%83%A9%E7%BD%9A%E6%95%B0/" class="">
+      求一个整数的惩罚数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%B4%AF%E5%8A%A0%E6%95%B0/" class="">
+      累加数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%A4%8D%E5%8E%9F-ip-%E5%9C%B0%E5%9D%80/" class="">
+      复原 IP 地址</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ab12b2734b151edb068c31a566d5f446" class="toggle"  />
+    <label for="section-ab12b2734b151edb068c31a566d5f446" class="flex">
+      <a role="button" class="">
+        组合型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88/" class="">
+      组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-iii/" class="">
+      组合总和 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C/" class="">
+      组合总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%8B%AC%E5%8F%B7%E7%94%9F%E6%88%90/" class="">
+      括号生成</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%A0%E9%99%A4%E6%97%A0%E6%95%88%E7%9A%84%E6%8B%AC%E5%8F%B7/" class="">
+      删除无效的括号</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7dcc6f8123f149f0dac855d495b8af04" class="toggle"  />
+    <label for="section-7dcc6f8123f149f0dac855d495b8af04" class="flex">
+      <a role="button" class="">
+        排列型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/n-%E7%9A%87%E5%90%8E/" class="">
+      N 皇后</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9e4293e29b763695de1a8e6980cf3e7b" class="toggle"  />
+    <label for="section-9e4293e29b763695de1a8e6980cf3e7b" class="flex">
+      <a role="button" class="">
+        动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BB%8E%E5%9B%9E%E6%BA%AF%E5%88%B0%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/" class="">
+      从回溯到动态规划</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/" class="">
+      0-1 背包 AND 完全背包</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB/" class="">
+      最长公共子序列 AND 编辑距离</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis/" class="">
+      最长递增子序列 LIS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/" class="">
+      状态机 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%8C%BA%E9%97%B4-dp/" class="">
+      区间 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp---%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/" class="">
+      树形 DP - 树的直径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/" class="">
+      树形 DP-树的最大独立集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%9C%80%E5%B0%8F%E6%94%AF%E9%85%8D%E9%9B%86/" class="">
+      树形 DP-最小支配集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-01fa7daab18a844ddd2876f22acaca64" class="toggle"  />
+    <label for="section-01fa7daab18a844ddd2876f22acaca64" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e8062004230dad0a4a28d2345ff09279" class="toggle"  />
+    <label for="section-e8062004230dad0a4a28d2345ff09279" class="flex">
+      <a role="button" class="">
+        入门动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BD%BF%E7%94%A8%E6%9C%80%E5%B0%8F%E8%8A%B1%E8%B4%B9%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      使用最小花费爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-/" class="">
+      组合总和 Ⅳ</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%9F%E8%AE%A1%E6%9E%84%E9%80%A0%E5%A5%BD%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E6%96%B9%E6%A1%88%E6%95%B0/" class="">
+      统计构造好字符串的方案数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%88%A0%E9%99%A4%E5%B9%B6%E8%8E%B7%E5%BE%97%E7%82%B9%E6%95%B0%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      删除并获得点数（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%89%93%E5%AE%B6%E5%8A%AB%E8%88%8D-ii/" class="">
+      打家劫舍 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8F%A0%E5%AE%9D%E7%9A%84%E6%9C%80%E9%AB%98%E4%BB%B7%E5%80%BC/" class="">
+      珠宝的最高价值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-dc70cd90739dd13d12cbdae6edb099bb" class="toggle"  />
+    <label for="section-dc70cd90739dd13d12cbdae6edb099bb" class="flex">
+      <a role="button" class="">
+        0-1 背包 AND 完全背包</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E9%9B%B6%E9%92%B1%E5%85%91%E6%8D%A2/" class="">
+      零钱兑换</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%92%8C%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%80%BC%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E9%95%BF%E5%BA%A6/" class="">
+      和为目标值的最长子序列的长度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%88%86%E5%89%B2%E7%AD%89%E5%92%8C%E5%AD%90%E9%9B%86/" class="">
+      分割等和子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%AE%8C%E5%85%A8%E5%B9%B3%E6%96%B9%E6%95%B0/" class="">
+      完全平方数</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="toggle"  />
+    <label for="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="flex">
+      <a role="button" class="">
+        最长公共子序列 AND 编辑距离类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E5%88%A0%E9%99%A4%E6%93%8D%E4%BD%9C/" class="">
+      两个字符串的删除操作</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BA%A4%E9%94%99%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8D%E8%A6%81/" class="">
+      交错字符串（重要）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E6%9C%80%E5%A4%A7%E7%82%B9%E7%A7%AF/" class="">
+      两个子序列的最大点积</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E7%9F%AD%E5%85%AC%E5%85%B1%E8%B6%85%E5%BA%8F%E5%88%97%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      最短公共超序列（值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ce46403e5fa0345d842e661b93f14812" class="toggle"  />
+    <label for="section-ce46403e5fa0345d842e661b93f14812" class="flex">
+      <a role="button" class="">
+        最长递增子序列 LIS 类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%BE%97%E5%88%B0%E5%B1%B1%E5%BD%A2%E6%95%B0%E7%BB%84%E7%9A%84%E6%9C%80%E5%B0%91%E5%88%A0%E9%99%A4%E6%AC%A1%E6%95%B0%E9%87%8D%E8%A6%81/" class="">
+      得到山形数组的最少删除次数(重要)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%89%BE%E5%87%BA%E5%88%B0%E6%AF%8F%E4%B8%AA%E4%BD%8D%E7%BD%AE%E4%B8%BA%E6%AD%A2%E6%9C%80%E9%95%BF%E7%9A%84%E6%9C%89%E6%95%88%E9%9A%9C%E7%A2%8D%E8%B5%9B%E8%B7%91%E8%B7%AF%E7%BA%BF/" class="">
+      找出到每个位置为止最长的有效障碍赛跑路线</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      最长递增子序列的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%97%A0%E7%9F%9B%E7%9B%BE%E7%9A%84%E6%9C%80%E4%BD%B3%E7%90%83%E9%98%9F/" class="">
+      无矛盾的最佳球队</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BF%84%E7%BD%97%E6%96%AF%E5%A5%97%E5%A8%83%E4%BF%A1%E5%B0%81%E9%97%AE%E9%A2%98%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      俄罗斯套娃信封问题（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BD%BF%E6%95%B0%E7%BB%84%E4%B8%A5%E6%A0%BC%E9%80%92%E5%A2%9E/" class="">
+      使数组严格递增</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-fccad940121bb43b0e06d0db503f6246" class="toggle"  />
+    <label for="section-fccad940121bb43b0e06d0db503f6246" class="flex">
+      <a role="button" class="">
+        状态机 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E5%86%B7%E5%86%BB%E6%9C%9F/" class="">
+      买卖股票的最佳时机含冷冻期</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA-iv/" class="">
+      买卖股票的最佳时机 IV</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA/" class="">
+      买卖股票的最佳时机</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E6%89%8B%E7%BB%AD%E8%B4%B9/" class="">
+      买卖股票的最佳时机含手续费</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E8%AE%BF%E9%97%AE%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E4%BD%8D%E7%BD%AE%E4%BD%BF%E5%88%86%E6%95%B0%E6%9C%80%E5%A4%A7/" class="">
+      访问数组中的位置使分数最大</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E6%9C%80%E5%A4%A7%E5%AD%90%E5%BA%8F%E5%88%97%E4%BA%A4%E6%9B%BF%E5%92%8C/" class="">
+      最大子序列交替和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-70d3ee54f6e4356aa71562246a07aaac" class="toggle"  />
+    <label for="section-70d3ee54f6e4356aa71562246a07aaac" class="flex">
+      <a role="button" class="">
+        区间 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%A4%9A%E8%BE%B9%E5%BD%A2%E4%B8%89%E8%A7%92%E5%89%96%E5%88%86%E7%9A%84%E6%9C%80%E4%BD%8E%E5%BE%97%E5%88%86/" class="">
+      多边形三角剖分的最低得分</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%8C%9C%E6%95%B0%E5%AD%97%E5%A4%A7%E5%B0%8F-ii/" class="">
+      猜数字大小 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2-ii/" class="">
+      分割回文串 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%9B%B8%E5%90%8C%E5%88%86%E6%95%B0%E7%9A%84%E6%9C%80%E5%A4%A7%E6%93%8D%E4%BD%9C%E6%95%B0%E7%9B%AE-ii/" class="">
+      相同分数的最大操作数目 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E8%AE%A9%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%88%90%E4%B8%BA%E5%9B%9E%E6%96%87%E4%B8%B2%E7%9A%84%E6%9C%80%E5%B0%91%E6%8F%92%E5%85%A5%E6%AC%A1%E6%95%B0/" class="">
+      让字符串成为回文串的最少插入次数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%90%88%E5%B9%B6%E7%9F%B3%E5%A4%B4%E7%9A%84%E6%9C%80%E4%BD%8E%E6%88%90%E6%9C%AC%E9%9A%BE%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      合并石头的最低成本（难，值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ec658d2e1ef9275f5d837f463cdb077" class="toggle"  />
+    <label for="section-9ec658d2e1ef9275f5d837f463cdb077" class="flex">
+      <a role="button" class="">
+        树形 DP- 树的直径</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E8%B7%AF%E5%BE%84%E5%92%8C/" class="">
+      二叉树中的最大路径和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E7%9B%B8%E9%82%BB%E5%AD%97%E7%AC%A6%E4%B8%8D%E5%90%8C%E7%9A%84%E6%9C%80%E9%95%BF%E8%B7%AF%E5%BE%84/" class="">
+      相邻字符不同的最长路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E6%9C%80%E9%95%BF%E5%90%8C%E5%80%BC%E8%B7%AF%E5%BE%84/" class="">
+      最长同值路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E5%90%88%E5%B9%B6%E4%B8%A4%E6%A3%B5%E6%A0%91%E5%90%8E%E7%9A%84%E6%9C%80%E5%B0%8F%E7%9B%B4%E5%BE%84/" class="">
+      合并两棵树后的最小直径</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8f0d35664b606755b1e7f4419a8dd662" class="toggle"  />
+    <label for="section-8f0d35664b606755b1e7f4419a8dd662" class="flex">
+      <a role="button" class="">
+        树形 DP-树的最大独立集</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/t-%E7%A7%92%E5%90%8E%E9%9D%92%E8%9B%99%E7%9A%84%E4%BD%8D%E7%BD%AE/" class="">
+      T 秒后青蛙的位置</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2457772d3a289da076b5a9afdafedcac" class="toggle"  />
+    <label for="section-2457772d3a289da076b5a9afdafedcac" class="flex">
+      <a role="button" class="">
+        单调栈</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-bb469a85d2a25597d7835e970b2b7ebc" class="toggle"  />
+    <label for="section-bb469a85d2a25597d7835e970b2b7ebc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9F%B1%E7%8A%B6%E5%9B%BE%E4%B8%AD%E6%9C%80%E5%A4%A7%E7%9A%84%E7%9F%A9%E5%BD%A2/" class="">
+      柱状图中最大的矩形</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E7%9F%A9%E5%BD%A2/" class="">
+      最大矩形</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-67968def31920fdf8c13945b55dc3f23" class="toggle"  />
+    <label for="section-67968def31920fdf8c13945b55dc3f23" class="flex">
+      <a role="button" class="">
+        单调队列</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c81c8a7f2049c5a5ec3c624ccff27970" class="toggle"  />
+    <label for="section-c81c8a7f2049c5a5ec3c624ccff27970" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E7%BB%9D%E5%AF%B9%E5%B7%AE%E4%B8%8D%E8%B6%85%E8%BF%87%E9%99%90%E5%88%B6%E7%9A%84%E6%9C%80%E9%95%BF%E8%BF%9E%E7%BB%AD%E5%AD%90%E6%95%B0%E7%BB%84%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      绝对差不超过限制的最长连续子数组（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E6%BB%A1%E8%B6%B3%E4%B8%8D%E7%AD%89%E5%BC%8F%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      满足不等式的最大值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E5%92%8C%E8%87%B3%E5%B0%91%E4%B8%BA-k-%E7%9A%84%E6%9C%80%E7%9F%AD%E5%AD%90%E6%95%B0%E7%BB%84%E9%87%8D%E8%A6%81/" class="">
+      和至少为 K 的最短子数组（重要）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-11be611fe899b046c5d5616ecb8063f7" class="toggle"  />
+    <label for="section-11be611fe899b046c5d5616ecb8063f7" class="flex">
+      <a role="button" class="">
+        图论相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="toggle"  />
+    <label for="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="flex">
+      <a role="button" class="">
+        数据结构</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b-%E6%A0%91/" class="">
+      B 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b&#43;-%E6%A0%91/" class="">
+      B&#43; 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/lru-%E9%93%BE%E8%A1%A8/" class="">
+      LRU 链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B9%B6%E6%9F%A5%E9%9B%86/" class="">
+      并查集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33c92e072ed787a6b8d68b4cb71fa090" class="toggle"  />
+    <label for="section-33c92e072ed787a6b8d68b4cb71fa090" class="flex">
+      <a role="button" class="">
+        差分数组</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="toggle"  />
+    <label for="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E9%A2%98%E5%8D%95/%E6%8B%BC%E8%BD%A6/" class="">
+      拼车</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="toggle" checked />
+    <label for="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="flex">
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/" class="">
+        思维导图</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/" class="">
+      DRM（Direct Redering Manager）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/" class="">
+      ELF（Executable and Linking Format）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/io-%E5%A4%9A%E8%B7%AF%E5%A4%8D%E7%94%A8/" class="">
+      IO 多路复用</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ipc/" class="">
+      IPC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/jvm/" class="">
+      JVM</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/kafka/" class="">
+      Kafka</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/linux-namespace/" class="">
+      Linux Namespace</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/mysql/" class="">
+      MySQL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ooda%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%88%86%E6%9E%90/" class="">
+      OODA面向对象程序设计与分析</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/rust-macro/" class="">
+      RUST Macro</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/redis/" class="">
+      Redis</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/unix-%E6%97%B6%E9%97%B4/" class="">
+      UNIX 时间</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/cgroupv2/" class="">
+      cgroupV2</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/" class="active">
+      信号</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E6%81%AF%E7%9A%84%E8%A1%A8%E7%A4%BA%E5%92%8C%E5%A4%84%E7%90%86/" class="">
+      信息的表示和处理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B/" class="">
+      守护进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F/" class="">
+      操作系统</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/" class="">
+      数据结构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%96%87%E4%BB%B6-io/" class="">
+      文件 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%8E%B0%E4%BB%A3%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B/" class="">
+      现代软件工程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%A8%8B%E5%BA%8F%E7%9A%84%E6%9C%BA%E5%99%A8%E7%BA%A7%E8%A1%A8%E7%A4%BA/" class="">
+      程序的机器级表示</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/" class="">
+      线程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%99%9A%E6%8B%9F%E5%86%85%E5%AD%98vm/" class="">
+      虚拟内存（VM）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86/" class="">
+      计算机组成原理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C-%E8%80%83%E7%A0%94/" class="">
+      计算机网络-考研</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C/" class="">
+      计算机网络</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%BE%E8%AE%A1%E6%A8%A1%E5%BC%8F/" class="">
+      设计模式</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%BF%9B%E7%A8%8B/" class="">
+      进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%93%BE%E6%8E%A5/" class="">
+      链接</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%AB%98%E7%BA%A7-io/" class="">
+      高级 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>信号</h3>
+
+  <label for="toc-control">
+    
+  </label>
+</div>
+
+
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><pre tabindex="0"><code class="language-markmap" data-lang="markmap">---
+markmap:
+  initialExpandLevel: 2
+  spacingVertical: 30
+  spacingHorizontal: 180
+---
+
+# 信号
+- 概述
+  - 信号大全 ![信号大全](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png)
+  - 信号是软件中断
+  - 信号提供了一种处理异步事件的方法
+    - 例如，终端用户键入中断键，会通过信号机制停止一个程序，或及早终止管道中的下一个程序。
+  - 信号都有一个名字，有3个字符 SIG 开头。在头文件 &amp;lt;signal.h&amp;gt; 中，信号名都被定义为正整数常量（信号编号）
+  - 不存在编号为 0 的信号，kill 函数对信号编号 0 有特殊的应用
+  - 进程不能简单地通过测试某个变量来判断是否发生了信号，而是必须告诉内核：在此信号发生时，请执行xx操作
+  - 在某个信号出现是，可以告诉内核按 3 中方式之一对其进行处理，称为信号处理或信号动作
+    - 忽略此信号
+      - 绝大多数信号都可以按照这种方式进行处理，但是除了 SIGKILL 和 SIGSTOP。因为这两种信号想内核和超级用户提供了终止进程的可靠方法
+      - 如果忽略某些由硬件异常产生的信号（如非法内存引用或除以0），则进程的运行行为是未定义的。
+    - 捕捉信号
+      - 为了做到这一点，要通知内核在某种信号发生时，调用一个用户函数。在用户函数中，可执行用户希望对这种事件进行的处理。
+      - 不能捕捉 SIGKILL 和 SIGSTOP 信号
+    - 执行系统默认动作
+      - “点” 表示系统是否支持此信号，终止 + core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。 ![“点” 表示系统是否支持此信号，终止 + core 表示在进程当前工作目录的 core 文件中复制了该进程的内存映像。大多数调试程序都使用 core 文件以检查进程终止时的状态。](images/1498480af51c3011ce28de327b7507c598aea10b78e25e3662223873ac77c6b7.png)
+      - core 文件
+        - 阻止产生 core 文件的6中情况
+          - 进程是设置用户 ID 的，而且当前用户并非程序文件的所有者。 设置用户 ID的：某些程序可能被设计为以特定的用户身份运行，即使它们被另一个用户启动。这可以通过设置程序的 setuid 位来实现。setuid位是一个特殊的权限位，它允许程序以文件所有者的权限运行，而不仅仅是启动它的用户的权限。 chomod 命令可以用来设置 setuid 位： chmod u+s &amp;lt;filename&amp;gt;
+          - 进程是设置组 ID 的，而且当前用户并非该程序文件的组所有者
+          - 用户没有写当前工作目录的权限
+          - 该文件已存在，而且用户对该文件没有写权限
+          - 该文件太大（超过了 RLIMIT_CORE 限制）
+      - 上图的信号解释
+        - ![46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png](images/46716f78b56d0941d73429bb3c155387532df0fd255c3700cc0d5247339aafb8.png)
+        - ![adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png](images/adca48022f4b73b41fa820bf5c896a72424c5f17ec79bd14a71d3ee22e900573.png)
+        - ![baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png](images/baf817f466d009e9deaed3f6251cd5fdd692f59f3967ab54371006c401718dab.png)
+        - ![449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png](images/449d54c964422739551d20a26b407c0b9d630b5092e525fa3ec129b3c27b7201.png)
+        - ![567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png](images/567c5f9e55f517b2937b4efc22a6fff461a8142a2ac7b6afe185d029d69a93d0.png)
+        - ![64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png](images/64bd9925966ae5fed175b21720063a727a4a814e8f8e43d6da0d9e95f3b6c118.png)
+        - ![5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png](images/5ad5db17f260e101b804be9a8ee34b877da79a9a796a39e5343c35ad882b03a9.png)
+        - ![8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png](images/8eb876d2361093d6826368a5bd60abfcbf0ae878ab684c191952d969e8c08ff2.png)
+        - ![d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png](images/d56a415abc141dd2b3aa459cdbf80164940d4ca91f1caa9cf5f1a1ac641e9b94.png)
+        - ![7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png](images/7d2c121e0671dcbbaa645112ef445f5a084715a8ff904ac644fb654fb250a3d1.png)
+  - 不同方式启动的进程的的不同处理方式
+    - 该进程是正常启动的：所有信号的状态都是系统默认或忽略
+    - 通过 exec 系统调用启动的进程：将原本进程设置为要捕捉的信号设置为默认行为
+    - 通过 fork 创建的进程：子进程继承父进程的信号处理方式
+- 函数 signal
+  - 函数原型 ![函数原型](images/5c8deafa9a3dc9910e804216ef23ad09a985375c753af8d5f6d2c5a115bab1f9.png)
+  - signum 是信号编号
+  - func 的值
+    - SIG_IGN
+      - 忽略此信号
+    - SIG_DFL
+      - 系统默认动作
+    - 接收到此函数调用的函数地址
+      - 此函数被称为信号处理程序（signal handler）或信号捕捉函数（signal-catching function）
+  - signal 由于历史原因，被认为是不可靠的
+    - 不可靠是指：信号可能会丢失，同时，进程对信号的控制能力也很差
+- 中断的系统调用
+  - 如果继承在执行一个低速系统调用而阻塞期间捕捉到一个信号，则该系统调用就被中断不在继续执行。该系统调用返回出错，并将 errno设置为 EINTR
+  - 低速系统调用
+    - 低速系统调用是可能会使进程永远阻塞的一类系统调用
+    - 包括
+      - 如果某些类型文件（如读管道、终端设备和网络设备）的数据不存在，则读操作可能会使调用者永远阻塞
+      - 如果这些数据不能被相同的类型文件立即接受，则写操作可能会使调用者永远阻塞，例如写管道
+      - 在某种条件发生之前打开某些类型文件，可能会发生阻塞（例如要打开一个终端设备，需要先等待与之连接的调制解调器应答）
+      - pause 函数（按照定义，它使调用进程休眠直至捕捉到一个信号）和 wait函数
+      - 某些 ioctl 操作
+      - 某些进程间通信函数
+  - 自动重启的系统调用
+    - 所谓的重启是类似于这样的行为：重新执行被中断的系统调用
+    - 自动重启的系统调用
+      - ioctl
+      - read
+      - readv
+      - write
+      - writev
+      - wait
+      - waitpid
+    - 不同标准之间的差异 ![不同标准之间的差异](images/044118c78c6bb04236e1a24cc04ad7a7b7efe266019fab2fb486369f89af4cff.png)
+    - 不同系统的不同行为： ![不同系统的不同行为：](images/ab032c6ac335c292ef8e9851df343957c39332a361dbbbad798de8090145f732.png)
+- 可重入函数
+  - 当进程捕捉到信号时，进程正在执行的正常指令序列就被信号处理程序临时中断，首先去执行信号处理程序中的指令。
+  - 如果从信号处理程序中返回（处理程序没有调用 exit 函数等函数），则继续执行正常指令
+  - 上述过程中，有一个问题：如果进程只在执行 malloc，而此时刚好捕捉到一个信号，然后，从信号处理程序中又调用 malloc，就有可能会对进程造成破坏：因为malloc通常为它所分配的存储区维护一个链表，而执行信号处理程序时，进程可能正在更改此链表
+  - 上述的例子说明 malloc 不是一个可重入函数
+  - 可重入函数（异步信号安全的 async-signal safe）
+    - Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数 ![Single UNiX Specification 中说明的信号处理程序中保证调用安全的函数](images/f922e27d2c33539826dcd32a604303410a1e54532d72131e48e6445d0d311494.png)
+  - 类似的原因，我们应该在信号处理程序中保存 errno 全局变量，在信号处理程序最后恢复其值
+- SIGCLD vs SIGCHILD
+  - SIGCLD 是 System V 的一个信号名
+    - 如果主进程明确地将该信号设置为 SIG_IGN，则主进程的子进程将不产生僵死进程。（虽然此信号的默认配置也是忽略，但是，不会有上述语义）。 如果主进程随后调用一个 wait 函数，那么它将阻塞直到所有子进程都终止，然后该 wait 会返回 -1，并将 errno 设置为 ECHILD
+      - 僵死进程
+        - 僵死进程：已经完成执行但尚未被其父进程回收其进程描述符的进程。
+        - 在Unix和类Unix系统中，当一个子进程完成其任务并退出时，它的进程描述符、打开的文件描述符和其它一些信息仍然保留在系统中，直到父进程调用wait()或waitpid()系统调用来读取子进程的信息。如果父进程没有调用这些系统调用，子进程就会变成僵死状态，占用系统资源但不执行任何操作。
+        - 僵死进程不会消耗CPU资源，但它们会占用进程表中的一个条目，如果系统中有大量的僵死进程，可能会影响系统性能。通常，系统的init进程会定期清理这些僵死进程，回收它们的资源。如果init进程本身出现问题，可能会导致僵死进程无法被回收，这时可能需要手动干预或重启系统来解决。
+      - 相当于是子进程正常情况下完成执行之后就会变成僵死进程，需要主进程调用 wait 或者 waitpid 函数来回收子进程的进程描述符，但是，现在子进程不会进入僵死状态了，所以，会导致主进程 调用 wait 会出错。
+    - 如果将 SIGCLD 的配置设置为捕捉，则内核立刻检查是否有子进程准备好被等待，如果是这样，则调用 SIGCLD 处理程序。
+  - SIGCHILD 是 BSD 的信号名
+    - 子进程状态改变后产生此信号，父进程需要调用一个 wait 函数来检测发生了什么
+  - POSIX 采用了 BSD 的SIGCHLD信号语义
+- 可靠信号术语及其语义
+  - 当信号的事件发生时，内核在进程表中以某种方式设置一个标志。当对信号采取这种上述行为时，我们就说向进程递送了一个信号。
+  - 在信号产生（generation）和递送（delivery）之间的时间间隔内，称信号是未决的（pending）
+  - 阻塞信号递送
+    - 每个进程都有一个信号屏蔽字（signal mask），它规定了当前要阻塞递送到该进程的信号集。对于每种可能得信号，该屏蔽字都有一位与之对应。对于某种信号，若其对应位都已设置，则它当前是被阻塞的。
+    - 进程可以调用 sigprocmask来检测和更改当前信号屏蔽字
+    - 如果为进程产生了一个阻塞的信号，而且对该信号的动作是系统默认动作或捕捉该信号，则为该进程将此信号保持为未决状态，直到该进程对此信号解除了阻塞，或者将对此信号的动作更改为忽略。
+    - 调用 sigpending 函数可以判定哪些信号时设置为阻塞并处于未决状态的
+    - 内核在递送一个原来被阻塞的信号给进程时（而不是在产生该信号时）才决定对它的处理方式。
+  - POSIX.1 定义了一个新的数据类型 sigset_t，可以容纳一个信号集，避免了一个整形的二进制位数小于信号的数量
+- kill and raise 函数
+  - kill
+    - 将信号发送给进程或者进程组
+    - pid 参数的 4 中不同情况
+      - pid &amp;gt; 0
+        - 将该信号发送给进程 ID 为 pid 的进程
+      - pid == 0
+        - ![d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png](images/d64d874353e546d50456acd26a84dbafc6091c30614f64f2f241767d04b7eff6.png)
+      - pid &amp;lt; 0
+        - ![b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png](images/b5b9cda74ad227ac07bd5eb527b5575bb10fad29cd34b4b86bf814f7df645e9b.png)
+      - pid == -1
+        - ![42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png](images/42f053ec13dee0348994163ede1069506200a68c2ba1c390caf5673db47034c5.png)
+      - 上述权限认证的基本规则
+        - 对于非超级用户，基本规则是发送者实际用户 ID 或有效用户 ID必须等于接受者的实际用户 ID或有效用户 ID
+        - 如果实现支持_POSIX_SAVED_IDS（如POSIX.1现在要求的那样），则检查接收者的保存设置用户ID（而不是有效用户ID）。
+        - 对权限进行测试时也有一个特例：如果被发送的 信号是SIGCONT，则进程可将它发送给属于同一会话的任一其他进程。
+    - signo 为 0
+      - POSIX.1 将信号编号为 0 的信号定义为一个空信号
+      - 如果 signo == 0，则kill执行正常的错误检查，但是不发送信号。
+      - 这常用来确定一个特定的进程是否存在。如果向一个不存在的进程发送空信号，则 kill 返回 -1, errno = ESRCH
+    - 如果调用kill来为调用者产生信号，如果该该信号不是阻塞的，则在kill调用返回之前该信号就会被递送到该进程中去了
+  - raise
+    - 允许进程向自身发送信号
+  - 函数原型（2个） ![函数原型（2个）](images/5faae524beffaaeedc49e231b6ac6fbf8d479e8b4cabc437d69af6900ad80e21.png)
+- alarm and pause 函数
+  - alarm ![alarm](images/4309a3c03e7471610d217aeefa1dc1de04b5a096e9e496f2a27e8f4b3c659ed5.png)
+    - 可以设置一个定时器（闹钟时间），在将来的某个时刻该定时器会超时，产生一个 SIGALRM 信号。
+    - 每个进程只能有一个闹钟时间。
+      - 如果在调用alarm时，之前已为该进程注册的闹钟时间还没有超时，则该闹钟时间的余留值作为本次alarm 函数调用的值返回。以前注册的闹钟时间则被新值代替。
+      - 如果有以前注册的尚未超过的闹钟时间，而且本次调用的 seconds 值是0，则取消以前的闹钟时间，其余留值仍作为alarm 函数的返回值。
+  - pause ![pause](images/6dd3a2e7b0612a9765297411bb429ccfc9d094e6816d97a6c9d34d3935d74580.png)
+    - 使调用进程挂起直至捕捉到一个信号
+    - 只有执行了一个信号处理程序并从其返回时，pause 才返回。在这种情况下，pause返回-1， errno 设置为 EINTR。
+- 信号集
+  - 处理信号集的函数
+    - ![4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png](images/4ea783a9b2dce7b15204e8571dd9c04b21b4ead17818481ba46df4d77eca8d02.png)
+    - sigemptyset
+      - 初始化有由set 指向的信号集，清除其中的所有信号
+    - sigfillset
+      - 初始化由set指向的信号集，使其包括所有的信号
+    - sigaddset 和 sigdelset
+      - 从信号集中添加或删除信号
+  - 对于所有以信号集为参数的函数，总是以信号集地址进行参数传递
+- sigprocmask 函数
+  - 函数原型 ![函数原型](images/4d762a92af60cfde45f5c44702134b517135925be539fde26101746491a1b395.png)
+  - oset
+    - 如果 oset 是非空指针，那么进程的当前信号屏蔽字通过 oset 返回
+  - set
+    - 如果 set 是一个非空指针，则参数 how 指示如何修改当前信号屏蔽字
+  - how
+    - how的可能取值 ![how的可能取值](images/48bebfbd949289db2bc7b76643cb5791a75afabc9a2b8fab3e3c284dd701314a.png)
+  - 注意事项
+    - 在调用 sigprocmask后如果有任何未决的、不再阻塞的信号，则在 sigprocmask返回前，至少将其中之一递送给该进程。
+    - ![aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png](images/aec13d6f2ec9b69bb0e7d0a24c183cf6a7a8acd6c1787169d71d01c601b4a1c6.png)
+- sigpending 函数
+  - 函数原型 ![函数原型](images/cf10a29ae5f2a4f643fbf47299c7633257f313b7643e20658ca6f15724f7b7a0.png)
+  - sigpending 函数返回一信号集，对于调用进程而言，其中的各信号是阻塞不能递送的，因而也一定是当前未决的。该信号集通过set参数返回。
+- sigaction 函数
+  - 函数原型 ![函数原型](images/266b819769786cc78c2991eaa5ef020f70fa39cff27d31f5b6161575c5086f02.png)
+  - sigaction函数的功能是检查或修改（或检查并修改）与指定信号相关联的处理动作。此函数取代了UNIX早期版本使用的signal函数
+  - 参数signo 是要检测或修改其具体动作的信号编号。
+  - 若act指针非空，则代表要修改 signo 的动作。
+  - 如果oact指针非空，则系统经由oact指针返回signo信号的上一个动作。
+  - sigacton 结构体
+    - ![afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png](images/afc3605de692889a68223ebd9ae988e9250695ee24d7154661e75a6992c815a9.png)
+    - 当更改信号动作时： 如果sa_handler字段包含一个信号捕捉函数的地址（不是SIG_IGN或者SIG_DFL），则sa_mask 字段代表要将这一个信号集，在调用该信号捕捉函数之前，追加到进程的信号屏蔽字中去。仅当从信号捕捉函数返回时再将进程的信号屏蔽字恢复为原先的值。
+      - 这样，在调用信号处理程序时就能阻塞某些信号。在信号处理程序被调用时，操作系统建立的新的信号屏蔽字包含了该处理程序对应的信号（这是自动完成的，可以通过设置 SA_NODEFER 来取消这种机制）。因此保证了在处理一个给定的信号时，如果这种信号再次发生，那么它会被阻塞到对前一个信号的处理结束为止
+    - sa_flags 指定了对信号进行处理的各个选项
+      - ![232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png](images/232bd5c32d96cedd000357eedbd8f1279d76e88b918bc547d72d57436863df0a.png)
+    - sa_sigaction 是一个替代的信号处理程序
+      - 在sigaction 结构体中使用了 SA_INFO标志时，调用该信号处理程序
+      - ![4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png](images/4f19973952d6ff4ed5d48b2606ed6517420158f68ad8c188b84701d80ff668f1.png)
+        - siginfo结构包含了信号产生原因的有关信息
+        - siginfo结构体定义 ![siginfo结构体定义](images/7ca0738176dfeaa23beeff9d8d7516e6a3a44310be8ae81d7051c8739218376e.png)
+          - 各种信号的 si_code 值 ![各种信号的 si_code 值](images/7652ad2d8d10400acafa4c10da8578821369ff5a0c34aa3a6eb8d09aceebe97c.png)
+        - context 无类型指针可以被强制转换为 ucontext_t 类型结构，该结构表示信号传递是的上下文
+          - 至少包含以上字段 ![至少包含以上字段](images/351258e8f38abac7015daa470ad9ecb5d37d5722cf2bb9689dea998b33128800.png)
+            - uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员 ![uc_stack 字段描述了当前上下文切换使用的栈，至少包含以上成员](images/487169316baf451df748cabd39efcf75f4fa6760d100991a46c7919c59bf21dc.png)
+      - 当实现支持实时信号扩展时，用SA_SIGINFO标志建立的信号处理程序将造成信号可靠地排队。一些保留信号可由实时应用使用。如果信号由sigqueue 函数产生，那么siginfo结构能包含应用特有的数据
+  - sigaction 实现 signal 函数
+    - 实现 ![实现](images/1f85fd5dc8426809ea4faa1ff2ecc488a4d12abae5841604a4923b49f7ad656c.png)
+    - 不希望重启动 SIGALRM 信号中断的系统调用的原因是希望可以使用该信号来对 I/O操作设置时间限制。需要注意的是，glic中没有此行为
+    - SA_INTERRUPT 此标志使系统调用被中断后不再重新启动
+    - 如果信号处理程序时用 sigaction 设置的，则默认不会重新启动系统调用
+- sigsetjmp and siglongjmp 函数
+  - 调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？ ![调用longjmp 有一个问题。当捕捉到一个信号时，进入信号捕捉函数，此时当前信号被自动地加到进程的信号屏蔽字中。这阻止了后来产生的这种信号中断该信号处理程序。如果用longjmp 跳出信号处理程序，那么，对此进程的信号屏蔽字会发生什么呢？](images/4a0224856a36187b2861cf3483286a096ce2fcce50a3b91163b253295723c736.png)
+  - 为了允许两种形式并存，POSIX.1 并没有指定 setjmp 和1ongjmp 对信号屏蔽字的作用，而是定义了两个新函数 sigsetjmp 和 siglongjmp。 在信号处理程序中进行非局部转移时应当使用这两个函数。
+  - 函数原型 ![函数原型](images/3bc4b797a5e711ee912a68c1a849acb3780917af538db669537a527dbbe720b4.png)
+    - 如果 savemask 非零，则 sigsetjmp在env中保存进程的当前信号屏蔽字。
+    - 如果非零的 savemask 的sigsetjmp 调用已经保存了env，则siglongjmp从其中恢复保存的信号屏蔽字
+      - 调用siglongjmp函数时，就会第二次调用sigsetjmp，而此时，sigsetjmp 就会恢复它原本保存的信号屏蔽字
+  - 示例： ![示例：](images/546cc1a1c67b52fdd90fd561af2bea7edc83e6c6d31abe567ae7baa09f435529.png)
+    - 注意到，其中有一个volatile sig_atomic_t 的 canjmp 全局变量
+      - 只要在信号处理程序中调用 siglongjmp就应该使用这种技术：信号处理程序中检测此变量，仅当它为非0值时才调用siglongjmp。
+      - 这提供了一种保护机制，使得在jmpbuf（跳转缓冲）尚未由 sigsetjmp 初始化时，防止调用信号处理程序。（在本程序中，siglongjmp 之后程序 很快就结束，但是在较大的程序中，siglongjmp 之后的较长一段时间内，信号处理程序可能仍旧被设置然后被内核调用，这时就需要很好的安全保障）。
+        - 如果sigsetjmp尚未初始化jmpbuf，那么就不能保存信号屏蔽字，就会产生问题
+      - 在写 sig_atomic_t 这种类型的变量时不会被中断：这意味着在具有虚拟存储器的系统上，这种变量不会跨越页边界，可以用一条机器指令对其进行访问
+        - 这种类型的变量总是包括ISO类型修饰 volatile，其原因是：该变量将由两个不同的控制线程--main函数和异步执行的信号处理程序访问
+    - 程序执行流程： ![程序执行流程：](images/5523c6ebd872d7b6f8fcc1be475a9ebb68fdd8264b6a426be51314117740ca7a.png)
+- sigsuspend 函数
+  - 背景
+    - 如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做 ![如果我们想要有一个临界区不接受 SIGINT 信号，我们可能会这么做](images/e15adbd93f8bc7745ea247bde204b531f23cef9f15809242825096fdfe143603.png)
+    - 但是，如果信号刚好发生在 SIGINT 已经解除阻塞了但是还没有执行 pause 的时刻，那么，这个时候这个信号就会丢失，可能造成进程永久阻塞
+  - 为了解决这个问题，需要在一个原子操作中恢复信号屏蔽字，然后使进程休眠：这就是suspend 函数提供的功能
+  - 函数原型 ![函数原型](images/448f0cd75f4a3e9d98a88fb3389fd475d031477ece0b8b7c2b7712fad7d1e7a5.png)
+    - 进程的信号屏蔽字设置为 sigmask 指向的值
+      - 设置sigmask相当于是设置哪些信号可以唤醒sigsuspend
+    - 在捕捉到一个信号或发生了一个会终止该进程的信号之前，该进程会被挂起
+    - 如果捕捉到一个信号而且从该信号处理处理程序返回，则 sigsuspend 返回并总是返回 -1，并将该进程的信号屏蔽字设置为调用 suspend 之前的值
+  - 实现信号临界区 ![实现信号临界区](images/991096a4ae16ebefcc0673ab5ec0536398e5a09155491ceb1ef620b683596870.png)
+    - 输出如下 ![输出如下](images/e4aa87fb7d506a3aea0c25863cbdc86907d29e48b1752520bc0b16a18b12dc78.png)
+      - 在临界区内，sigsuspend 捕捉到 SIGITN 信号，并且信号处理程序成功返回，所以，将进程唤醒
+      - 注：pr_mask 函数打印信号屏蔽字的值
+- abort 函数
+  - 函数原型 ![函数原型](images/30f7466aece7618fd3592d0443440249541fe46a80dcd636fd198d15e95736dd.png)
+  - abort 函数使程序异常终止
+  - abort 函数将 SIGABRT 信号发送给调用进程
+  - 让进程捕捉 SIGABRT 的意图是：让进程终止之前由其执行所需的清理操作。如果进程不在信号处理程序中终止自己，POSIX.1 声明当信号处理程序返回时，abort 终止该进程
+- system 函数
+  - 函数实现 ![函数实现](images/f21e57abf33ba0b591819e7aebe650673fdedc1b635e33c686b985506f1b4ef7.png)
+    - 为什么要在父进程中忽略SIGINT和SIGQUIT信号？
+      - 因为如果不这样做，父子进程会都会收到SIGINT和SIGQUIT信号（因为这两者都属于同一个前台进程组，而按住CTRL + c 产生的 SIGINT 信号会发送给前台进程组中的所有进程），而system函数调用本身就放弃了控制权，等待子进程结束
+    - 为什么父进程中要阻塞 SIGCHLD信号？
+      - POSIX.1说明，在SIGCHLD未决期间，如若wait或waitpid返回了子进程的状态，那么SIGCHLD 信号不应递送给该父进程，除非另一个子进程的状态也可用
+- sleep &amp; nanosleep &amp; clock_nanosleep 函数
+  - sleep ![sleep](images/1c22695911acfe72a5ac25894248a7c6fb3e83b19a0cc613d5c82ef6889c21d4.png)
+    - 此函数使调用进程被挂起直到满足下面两个条件之一
+      - 经过了seconds 所指定的墙上时钟时间
+      - 用进程捕捉到一个信号并从信号处理程序返回
+  - nonosleep ![nonosleep](images/c528f0c6cfa31672f553ace0686b21b0c1c2907674aba1b62622d97ad3d3b140.png)
+    - 与 sleep 相似，但是提供了纳秒级的精度
+    - 这个函数挂起调用进程，直到要求的时间已经超时画着某个信号中断了该函数
+    - reqtp 参数用秒和纳秒来指定需要休眠的时间长度
+    - 如果某个信号中断了休眠，进程并不会终止，而是设置 remtp 参数指向的 timespec 结构为未休眠完的时间长度
+      - 如果对位休眠完的事件并不感兴趣，可以设置为 NULL
+  - clock_nanosleep ![clock_nanosleep](images/97b79fefb37ecc5091da1e584da961bb88959e3fd2c9a3f4531074addfe92eac.png)
+    - 系统可以有多个时钟，所以，可以针对特定的时钟来挂起调用线程
+    - flags 参数用于控制延迟是相对的还是绝对的
+      - flags = 0 表示休眠时间是相对的。例如希望休眠的时间长度
+      - flags = TIMER_ABSTIME 表示休眠时间是绝对的。例如希望休眠到时钟到达某个特定的时间，这个特定的时间有 reqtp 参数指定
+- sigqueue 函数
+  - 函数原型 ![函数原型](images/32098bfb0f9036ee7365030faf87feff9c9749f373847b10acf167bc1994c87b.png)
+  - 如何使用 sigqueue 函数？
+    - 1\. 使用 sigaction 函数安装信号处理程序时指定 SA_SIGINFO 标志。如果没有给出这个标志，信号会延迟，但信号是否进入队列要取决于具体的实现
+    - 2\. 在 sigaction 结构的 sa_sigaction 成员（而不是 sa_handler 字段）提供信号处理程序
+    - 3\. 使用 sigqueue 函数发送信号
+  - sigqueue 只能把信号发送给单个进程，可以使用 value 参数向信号处理程序传递整数或者指针值。除此之外，其余与 kill 函数相似
+- 注意
+  - 在作业控制信号间有某些交互。当对一个进程产生4种停止信号（SIGTSTP、SIGSTOP、SIGTTIN或SIGTTOU）中的任意一种时，对该进程的任一未决SIGCONT信号就被丢弃。与此类似，当对一个进程产生SIGCONT信号时，对同一进程的任一未决停止信号被丢弃。
+  - 如果进程是停止的，则SIGCONT的默认动作是继续该进程；否则忽略此信号。通常，对该信号无需做任何事情。当对一个停止的进程产生一个SIGCONT信号时，该进程就继续，即使该信号是被阻塞或忽略的也是如此。</code></pre></article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/cgroupv2/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>cgroupV2</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E6%81%AF%E7%9A%84%E8%A1%A8%E7%A4%BA%E5%92%8C%E5%A4%84%E7%90%86/" class="flex align-center">
+        <span>信息的表示和处理</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

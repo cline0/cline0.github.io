@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>相向双指针 on Cline&#39;s Blog</title>
+    <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/</link>
+    <description>Recent content in 相向双指针 on Cline&#39;s Blog</description>
+    <generator>Hugo</generator>
+    <language>zh_cn</language>
+    <atom:link href="https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>思路</title>
+      <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%80%9D%E8%B7%AF/</link>
+      <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+      <guid>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%80%9D%E8%B7%AF/</guid>
+      <description>&lt;h2 id=&#34;适用场景&#34;&gt;适用场景&lt;a class=&#34;anchor&#34; href=&#34;#%e9%80%82%e7%94%a8%e5%9c%ba%e6%99%af&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;一个数组&lt;/li&gt;&#xA;&lt;li&gt;2  元素之间要有某种关系（例如，2 数之和要等于一个数 target）&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;p&gt;对于大于 2 个元素之间的关系，要先将其拆分为 2 个元素和其它元素之间的关系。例如， 3 数之和要拆分为 2 个元素和 1 个元素之间的关系，4 数之和要拆分为 2 个元素和 2 个元素之间的关系。&lt;/p&gt;&#xA;&lt;h2 id=&#34;优化&#34;&gt;优化&lt;a class=&#34;anchor&#34; href=&#34;#%e4%bc%98%e5%8c%96&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;blockquote class=&#39;book-hint &#39;&gt;&#xA;&lt;p&gt;&lt;strong&gt;引例&lt;/strong&gt;&lt;/p&gt;&#xA;&lt;p&gt;本质上，对于 2 数之和来说，使用暴力的做法来枚举也是一种双指针，但是，如果将数组排序，利用数组已排序的性质就可以大大优化时间复杂度。&lt;/p&gt;&#xA;&lt;/blockquote&gt;&lt;p&gt;通过上述例子可以看到，通过将数组中的元素按照某种规律来组织，可以降低一定的时间复杂度。&lt;/p&gt;&#xA;&lt;p&gt;或者说，上述的优化思路是获取更多的“信息”来优化算法。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

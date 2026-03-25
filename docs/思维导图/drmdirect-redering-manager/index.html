@@ -1,0 +1,4841 @@
+<!DOCTYPE html>
+<html lang="zh_cn" dir="ltr">
+<head>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # DRM（Direct Redering Manager） - 简介 - linux 主流的图形显示框架 - 可以同一管理 GPU 和 Display 驱动，方便管理和维护 - 从模块上划分，可以划分为 3 个部分 - libdrm - 对底层接口进行封装，向上层提供通用的 API 接口 - 主要是对各种 ioctl 接口进行封装 - KMS（Kernel Mode Setting） - 功能 - 更新画面 - 显示 buffer 的切换 - 多图层的合成方式 - 每个图层的显示位置 - 设置显示参数 - 分辨率 - 刷新率 - 电源状态（休眠唤醒） - 等 - 基本元素 - CRTC（Cathode Ray Tube Controller） - 阴极射线显像管控制器 - 电子枪打出的电子撞击到屏幕上的荧光物质使其发光。只要控制电子枪从左到右扫完一行(也就是扫描一行)，然后 从上到下扫描完所有行，这样一帧图像就显示出来了。也就是说，显示一帧图像电子枪是按照 ‘Z’形在运动，当扫描速度很快的时候看起来就是一幅完成的画面了 - 对显示 buffer 进行扫描，并产生时序信号的硬件模块 - 水平同步信号（Horizontal Sync, HSync） - 每一行像素数据传输完毕后，HSync 信号会触发一次，告知显示器回到该行的起始位置，准备绘制下一行 - HSync 信号确保图像在每行的显示开始和结束的时间点正确 - 垂直同步信号（Vertical Sync, VSync） - VSync 信号在每一帧图像绘制完成后触发一次，告诉显示器开始绘制下一帧图像 - VSync 信号决定帧刷新率（帧率），即每秒钟显示器更新屏幕的次数 - 前沿间隔（Front Porch） - 水平或垂直同步信号之前的一段间隔，提供一些缓冲时间，确保扫描光束（在 CRT 中）有足够时间返回屏幕的起始位置 - 后沿间隔（Back Porch） - 水平或垂直同步信号之后的一段间隔，确保显示设备有时间准备下一行或下一帧的显示 - 在现代 Linux 系统中，CRTC 不仅用于 CRT 显示器的控制，它也被用来驱动各种类型的显示设备，包括 LCD 和 OLED 屏幕 - ENCODER - 负责将 CRTC 输出的 timing 时序转换成外部设备所需要的信号的模块，如 HDMI 转换器或DSI Controller - CONNECTOR - 连接物理显示设备的连接器，如HDMI、DisplayPort、DSI总线，通常和Encoder驱动绑定在一起 - PLANE - 硬件图层，有的Display硬件支持多层合成显示，但所有的Display Controller至少要有1个plane - FB - Framebuffer，单个图层的显示内容，唯一一个和硬件无关的基本元素 - VBLANK - 软件和硬件的同步机制，RGB时序中的垂直消影区，软件通常使用硬件VSYNC来实现 - property - 任何你想设置的参数，都可以做成property，是DRM驱动中最灵活、最方便的Mode setting机制 - GEM（Graphic Execution Manager） - 功能 - 主要负责显示 buffer 的分配和释放 - GPU 唯一用到 DRM 的地方 - 基本元素 - DUMB - 只支持连续物理内存，基于kernel中通用CMA API实现，多用于小分辨率简单场景 - PRIME - 连续、非连续物理内存都支持，基于DMA-BUF机制，可以实现buffer共享，多用于大内存复杂场景 - fence - buffer同步机制，基于内核dma_fence机制实现，用于防止显示内容出现异步问题 - ![5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png](images/5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png) - 使用 DRM 驱动 - 编译参数：gcc &amp;lt;source-code&amp;gt; -I/usr/include/libdrm -ldrm - single/double buffer - 伪代码 ![伪代码](images/2fe16c9fcd9832509faabbc8a5b5aa999a40ba9dca655d02b76cbf4e78de4e0c.png) - 实际代码 ![实际代码](images/e65163c09ff3151947e7881be1a72b4962750277a78f4422faa9bd16e32e602e.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; /* create a dumb-buffer, the pixel format is XRGB888 */ &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; /* bind the dumb-buffer to an FB object */ &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; /* map the dumb-buffer to userspace */ &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; /* initialize the dumb-buffer with white-color */ &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmModeSetCrtc(fd, crtc_id, buf.fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 其中 drmModeSetCrtc 是一个关键的函数,需要 crtc_id、connector_id、fb_id、drm_mode 这几个参数 - 为了获取 crtc_id 和 connector_id，需要调用 drmModeGetResources() - 为了获取 fb_id，需要调用 drmModeAddFB() - 为了获取 drm_mode，需要调用 drmModeGetConnector - 单个 buffer 的缺点是如果修改画面内容，只能对 mmap 后的 buffer 进行修改，这会导致用户能明显地在屏幕上看到软件修改 buffer 的过程 - 可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个 ![可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个](images/ad1f0822995bf28e2f6ad3f2a401aaac442391fe9bd8ea9859a507b78ab42f17.png) - page-flip - drmModePageFlip 和 drmModeSetCrtc 一样，用于更新显示内容 - drmModePageFlip 只会等到 VSYNC 事件到来之后才会真正更新 framebuffer。而 drmModeSetCrtc 会立即执行 framebuffer 切换 - [drmModeSetCrtc 对于某些硬件可能会造成撕裂（tear effect） 问题，而 drmModePageFlip 不会造成这种问题](https://blog.csdn.net/hexiaolong2009/article/details/79319512) - 伪代码 ![伪代码](images/860347a147c7dede881404c08a5eba8a04f02c9afa8920ff295f490c5756fe4a.png) - drmHandleEvent()函数，该函数内部以阻塞的形式等待底层驱动返回相应的vblank事件，以确保和VSYNC同步。需要注意的是，drmModePageFlip()不允许在1个VSYNC周期内被调用多次，否则只有第一次调用有效，后面几次调用都会返回-EBUSY错误（-16 - 实际代码 ![实际代码](images/c9b214cad62bec4663d6a32ab90675b9b6a25197edf58397bf83be842072d9f5.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;signal.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint32_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf[2]; &gt; static int terminate; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo, uint32_t color) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; uint32_t i; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; for (i = 0; i &lt; (bo-&gt;size / 4); i&#43;&#43;) &gt; bo-&gt;vaddr[i] = color; &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; static void modeset_page_flip_handler(int fd, uint32_t frame, &gt; uint32_t sec, uint32_t usec, &gt; void *data) &gt; { &gt; static int i = 0; &gt; uint32_t crtc_id = *(uint32_t *)data; &gt; i ^= 1; &gt; drmModePageFlip(fd, crtc_id, buf[i].fb_id, &gt; DRM_MODE_PAGE_FLIP_EVENT, data); &gt; usleep(500000); &gt; } &gt; static void sigint_handler(int arg) &gt; { &gt; terminate = 1; &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmEventContext ev = {}; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; /* register CTRL&#43;C terminate interrupt */ &gt; signal(SIGINT, sigint_handler); &gt; ev.version = DRM_EVENT_CONTEXT_VERSION; &gt; ev.page_flip_handler = modeset_page_flip_handler; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf[0].width = conn-&gt;modes[0].hdisplay; &gt; buf[0].height = conn-&gt;modes[0].vdisplay; &gt; buf[1].width = conn-&gt;modes[0].hdisplay; &gt; buf[1].height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf[0], 0xff0000); &gt; modeset_create_fb(fd, &amp;buf[1], 0x0000ff); &gt; drmModeSetCrtc(fd, crtc_id, buf[0].fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; drmModePageFlip(fd, crtc_id, buf[0].fb_id, &gt; DRM_MODE_PAGE_FLIP_EVENT, &amp;crtc_id); &gt; while (!terminate) { &gt; drmHandleEvent(fd, &amp;ev); &gt; } &gt; modeset_destroy_fb(fd, &amp;buf[1]); &gt; modeset_destroy_fb(fd, &amp;buf[0]); &gt; drmModeFreeConnector(conn); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - plane - Plane 是连接 FB 和 CRTC 的纽带，是内存的搬运工 - 伪代码 ![伪代码](images/f71950016241683f0d3d5987baeb8dee4e1cf0879435c03241bfaeb413ee2046.png) - ![632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png](images/632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png) - 当 SRC 与 CRTC 的 X/Y 不相等时，则实现了平移的效果； - 当 SRC 与 CRTC 的 W/H 不相等时，则实现了缩放的效果； - 当 SRC 与 FrameBuffer 的 W/H 不相等时，则实现了裁剪的效果； - 设置 DRM_CLIENT_CAP_UNIVERSAL_PLANES 的目的 - 如果不设置，drmModeGetPlaneResources()就只会返回 Overlay Plane，其他Plane都不会返回。而如果设置了，DRM驱动则会返回所有支持的Plane资源，包括cursor、overlay和primary - drmModeSetPlane 函数调用之前，必须先通过drmModeSetCrtc()初始化整个显示链路，否则Plane设置将无效 - 实际代码 ![实际代码](images/85cc7d9bceb59e6db99babeb611f17fb2d32dfff2d05d5034998ad05d8854f46.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; drmModePlaneRes *plane_res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; uint32_t plane_id; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1); &gt; plane_res = drmModeGetPlaneResources(fd); &gt; plane_id = plane_res-&gt;planes[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmModeSetCrtc(fd, crtc_id, buf.fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; getchar(); &gt; /* crop the rect from framebuffer(100, 150) to crtc(50, 50) */ &gt; drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0, &gt; 50, 50, 320, 320, &gt; 100 &lt;&lt; 16, 150 &lt;&lt; 16, 320 &lt;&lt; 16, 320 &lt;&lt; 16); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreePlaneResources(plane_res); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 一个高级的 plane 所具有的功能 ![一个高级的 plane 所具有的功能](images/8564d8fdf6326783681e6da752bd9d7ef264da2a8a66f1f7600a5bccc152fc21.png) - 这些功能都由硬件直接完成，而非软件实现 - 在 drm 框架中，plane 分为 3 中类型 - cursor - 光标图层，一般用于PC系统，用于显示鼠标 - overlay - 叠加图层，通常用于YUV格式的视频图层 - primary - 主要图层，通常用于仅支持RGB格式的简单图层 - [Property](https://www.kernel.org/doc/html/latest/gpu/drm-kms.html#kms-properties) - 由 3 部分组成 - name - id - property 在 DRM 框架中全局唯一的标识符 - value - 作用 - 减少上层应用接口的维护工作量 - 当开发者有新的功能需要添加时，无需增加新的函数名和IOCTL，只需在底层驱动中新增一个property，然后在自己的应用程序中获取/操作该property的值即可 - 增强了参数设置的灵活性 - 一次IOCTL可以同时设置多个property，减少了user space与kernel space切换的次数，同时最大限度的满足了不同硬件对于参数设置的要求，提高了软件效率 - property type - enum - bitmask - range - signed range - object - 值用 drm_mode_object ID来表示 - 目前的DRM架构中仅用到 2 个Object Property，它们分别是 &#34;FB_ID&#34; 和 &#34;CRTC_ID&#34; ，它们的 property 值分别表示framebuffer object ID 和 crtc object ID - blob - 值用 blob object ID 来表示 - blob 即用来存放自定义的结构体的区域 - &#34;MODE_ID&#34; ，它的值为blob object ID，drm驱动可以根据该ID找到对应的drm_property_blob结构体，该结构体中存放着modeinfo的相关信息 - IMMUTABLE TYPE - 表示该property为只读，应用程序无法修改它的值，如&#34;IN_FORMATS&#34; - ATOMIC TYPE - 表示该property只有在drm应用程序（drm client）支持ATOMIC操作时才可见 - standard properties - 在任何平台上都会被创建 - CRTC ![CRTC](images/20162428b4b5fadfe0955a274f7057bf30e5a855d2211374459b2f0651444968.png) - 可选的 ![可选的](images/c98c79915cebeb46382df0e4b7a04624b50d23b5102f5be73818644491943c23.png) - PLANE ![PLANE](images/2f85d56e7949f1fd9ea9d2bcbbf66daf5da3f5fef11523395783ecb143448453.png) - 可选的 ![可选的](images/5c5fb3dafb2184cd4a687c3f00d3fe1c68a4cc6447b9e6889757550b61778afb.png) - CONNECTOR ![CONNECTOR](images/8e204dee4add9884c2bef0942b457c554de3e340580c21dd121fdd9b8e11ae43.png) - 可选的 ![可选的](images/631c2c5c969bf941a25f21ae9575ab7dc52ab05211095cedd52bb3c16cc4eba6.png) - [操作 property](https://blog.ffwll.ch/2015/08/atomic-modesetting-design-overview.html) - 通过 name 来获取 property，通过 id 来操作 property，通过 value 来修改 property 的值 - 代码描述 ![代码描述](images/e770039b102c81471df0a2edc7e9c6b3b435fab41c20c73beb54e621c71d63a8.png) - 在libdrm中，所有的操作都是以Object ID来进行访问的，因此要操作property，首先需要获取该property的Object ID - CRTC - 伪代码 ![伪代码](images/08e7d5cf193521979c8d301cb77b62baa4677317742811817f62e5e158cc52a6.png) - 凡是被 DRM_MODE_PROP_ATOMIC 修饰过的 property，只有在 drm 应用程序支持 Atomic操作时才可见，否则该 property 对应用程序不可见。因此通过设置 DRM_CLIENT_CAP_ATOMIC 这个flag，来告知DRM驱动该应用程序支持Atomic操作 - 实际代码 ![实际代码](images/ebaeed36079747bc8aa93505edfeca47059868f4dd8c1935535c847aa260a850.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; static uint32_t get_property_id(int fd, drmModeObjectProperties *props, &gt; const char *name) &gt; { &gt; drmModePropertyPtr property; &gt; uint32_t i, id = 0; &gt; /* find property according to the name */ &gt; for (i = 0; i &lt; props-&gt;count_props; i&#43;&#43;) { &gt; property = drmModeGetProperty(fd, props-&gt;props[i]); &gt; if (!strcmp(property-&gt;name, name)) &gt; id = property-&gt;prop_id; &gt; drmModeFreeProperty(property); &gt; if (id) &gt; break; &gt; } &gt; return id; &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; drmModePlaneRes *plane_res; &gt; drmModeObjectProperties *props; &gt; drmModeAtomicReq *req; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; uint32_t plane_id; &gt; uint32_t blob_id; &gt; uint32_t property_crtc_id; &gt; uint32_t property_mode_id; &gt; uint32_t property_active; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1); &gt; plane_res = drmModeGetPlaneResources(fd); &gt; plane_id = plane_res-&gt;planes[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1); &gt; /* get connector properties */ &gt; props = drmModeObjectGetProperties(fd, conn_id,	DRM_MODE_OBJECT_CONNECTOR); &gt; property_crtc_id = get_property_id(fd, props, &#34;CRTC_ID&#34;); &gt; drmModeFreeObjectProperties(props); &gt; /* get crtc properties */ &gt; props = drmModeObjectGetProperties(fd, crtc_id, DRM_MODE_OBJECT_CRTC); &gt; property_active = get_property_id(fd, props, &#34;ACTIVE&#34;); &gt; property_mode_id = get_property_id(fd, props, &#34;MODE_ID&#34;); &gt; drmModeFreeObjectProperties(props); &gt; /* create blob to store current mode, and retun the blob id */ &gt; drmModeCreatePropertyBlob(fd, &amp;conn-&gt;modes[0], &gt; sizeof(conn-&gt;modes[0]), &amp;blob_id); &gt; /* start modeseting */ &gt; req = drmModeAtomicAlloc(); &gt; drmModeAtomicAddProperty(req, crtc_id, property_active, 1); &gt; drmModeAtomicAddProperty(req, crtc_id, property_mode_id, blob_id); &gt; drmModeAtomicAddProperty(req, conn_id, property_crtc_id, crtc_id); &gt; drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_ALLOW_MODESET, NULL); &gt; drmModeAtomicFree(req); &gt; printf(&#34;drmModeAtomicCommit SetCrtc\n&#34;); &gt; getchar(); &gt; drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0, &gt; 50, 50, 320, 320, &gt; 0, 0, 320 &lt;&lt; 16, 320 &lt;&lt; 16); &gt; printf(&#34;drmModeSetPlane\n&#34;); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreePlaneResources(plane_res); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id） ![原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id）](images/396c5623631c89f24adbd4b35ae1a5a8f1dc5a7dcdd9ee422a2bcfa5b63dce5e.png) - 代码没有添加对 fb_id 的操作，因此它的作用只是初始化CRTC/ENCODER/CONNECTOR硬件，以及建立硬件链路的连接关系，并不会显示framebuffer的内容，即保持黑屏状态。framebuffer的显示将由后面的 drmModeSetPlane() 操作来完成 - drmModeSetPlane() 调用之前，必须先调用drmModeSetCrtc() 初始化底层硬件，否则plane设置将无效。而通过上面的程序运行结果可以证明，drmModeAtomicCommit() 操作同样可以初始化底层硬件。 - PLANE - 当初传入 drmModeSetPlane 对应的参数 ![当初传入 drmModeSetPlane 对应的参数](images/e85ea5163ddca68d04bb3efb208fd1408f2d2491fcc77309ac1352c756aaa854.png) - 对应的 drmModeSetPlane ![对应的 drmModeSetPlane](images/bbd73527a9e1300ca9ffbce23ae515860ea5f3d3dee378fb47652d24026d1751.png) - 两者的对比 ![两者的对比](images/90184ecc752fd2b75fc4fab334f5a411bb02114dda30c0bb655544a13fef330a.png) - flags 参数 - DRM_MODE_PAGE_FLIP_EVENT - 请求底层驱动发送PAGE_FLIP事件，上层应用需要调用 drmHandleEvent() 来接收并处理相应事件 - DRM_MODE_ATOMIC_TEST_ONLY - 仅用于试探本次commit操作是否能成功，不会操作真正的硬件寄存器 - 不能和 DRM_MODE_PAGE_FLIP_EVENT 同时使用 - DRM_MODE_ATOMIC_NONBLOCK - 允许本次commit操作异步执行，即无需等待上一次commit操作彻底执行完成，就可以发起本次操作 - drmModeAtomicCommit() 默认以BLOCK（同步）方式执行 - DRM_MODE_ATOMIC_ALLOW_MODESET - 告诉底层驱动，本次commit操作修改到了modeseting相关的参数，需要执行一次full modeset动作">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/">
+  <meta property="og:site_name" content="Cline&#39;s Blog">
+  <meta property="og:title" content="DRM（Direct Redering Manager）">
+  <meta property="og:description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # DRM（Direct Redering Manager） - 简介 - linux 主流的图形显示框架 - 可以同一管理 GPU 和 Display 驱动，方便管理和维护 - 从模块上划分，可以划分为 3 个部分 - libdrm - 对底层接口进行封装，向上层提供通用的 API 接口 - 主要是对各种 ioctl 接口进行封装 - KMS（Kernel Mode Setting） - 功能 - 更新画面 - 显示 buffer 的切换 - 多图层的合成方式 - 每个图层的显示位置 - 设置显示参数 - 分辨率 - 刷新率 - 电源状态（休眠唤醒） - 等 - 基本元素 - CRTC（Cathode Ray Tube Controller） - 阴极射线显像管控制器 - 电子枪打出的电子撞击到屏幕上的荧光物质使其发光。只要控制电子枪从左到右扫完一行(也就是扫描一行)，然后 从上到下扫描完所有行，这样一帧图像就显示出来了。也就是说，显示一帧图像电子枪是按照 ‘Z’形在运动，当扫描速度很快的时候看起来就是一幅完成的画面了 - 对显示 buffer 进行扫描，并产生时序信号的硬件模块 - 水平同步信号（Horizontal Sync, HSync） - 每一行像素数据传输完毕后，HSync 信号会触发一次，告知显示器回到该行的起始位置，准备绘制下一行 - HSync 信号确保图像在每行的显示开始和结束的时间点正确 - 垂直同步信号（Vertical Sync, VSync） - VSync 信号在每一帧图像绘制完成后触发一次，告诉显示器开始绘制下一帧图像 - VSync 信号决定帧刷新率（帧率），即每秒钟显示器更新屏幕的次数 - 前沿间隔（Front Porch） - 水平或垂直同步信号之前的一段间隔，提供一些缓冲时间，确保扫描光束（在 CRT 中）有足够时间返回屏幕的起始位置 - 后沿间隔（Back Porch） - 水平或垂直同步信号之后的一段间隔，确保显示设备有时间准备下一行或下一帧的显示 - 在现代 Linux 系统中，CRTC 不仅用于 CRT 显示器的控制，它也被用来驱动各种类型的显示设备，包括 LCD 和 OLED 屏幕 - ENCODER - 负责将 CRTC 输出的 timing 时序转换成外部设备所需要的信号的模块，如 HDMI 转换器或DSI Controller - CONNECTOR - 连接物理显示设备的连接器，如HDMI、DisplayPort、DSI总线，通常和Encoder驱动绑定在一起 - PLANE - 硬件图层，有的Display硬件支持多层合成显示，但所有的Display Controller至少要有1个plane - FB - Framebuffer，单个图层的显示内容，唯一一个和硬件无关的基本元素 - VBLANK - 软件和硬件的同步机制，RGB时序中的垂直消影区，软件通常使用硬件VSYNC来实现 - property - 任何你想设置的参数，都可以做成property，是DRM驱动中最灵活、最方便的Mode setting机制 - GEM（Graphic Execution Manager） - 功能 - 主要负责显示 buffer 的分配和释放 - GPU 唯一用到 DRM 的地方 - 基本元素 - DUMB - 只支持连续物理内存，基于kernel中通用CMA API实现，多用于小分辨率简单场景 - PRIME - 连续、非连续物理内存都支持，基于DMA-BUF机制，可以实现buffer共享，多用于大内存复杂场景 - fence - buffer同步机制，基于内核dma_fence机制实现，用于防止显示内容出现异步问题 - ![5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png](images/5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png) - 使用 DRM 驱动 - 编译参数：gcc &amp;lt;source-code&amp;gt; -I/usr/include/libdrm -ldrm - single/double buffer - 伪代码 ![伪代码](images/2fe16c9fcd9832509faabbc8a5b5aa999a40ba9dca655d02b76cbf4e78de4e0c.png) - 实际代码 ![实际代码](images/e65163c09ff3151947e7881be1a72b4962750277a78f4422faa9bd16e32e602e.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; /* create a dumb-buffer, the pixel format is XRGB888 */ &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; /* bind the dumb-buffer to an FB object */ &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; /* map the dumb-buffer to userspace */ &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; /* initialize the dumb-buffer with white-color */ &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmModeSetCrtc(fd, crtc_id, buf.fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 其中 drmModeSetCrtc 是一个关键的函数,需要 crtc_id、connector_id、fb_id、drm_mode 这几个参数 - 为了获取 crtc_id 和 connector_id，需要调用 drmModeGetResources() - 为了获取 fb_id，需要调用 drmModeAddFB() - 为了获取 drm_mode，需要调用 drmModeGetConnector - 单个 buffer 的缺点是如果修改画面内容，只能对 mmap 后的 buffer 进行修改，这会导致用户能明显地在屏幕上看到软件修改 buffer 的过程 - 可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个 ![可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个](images/ad1f0822995bf28e2f6ad3f2a401aaac442391fe9bd8ea9859a507b78ab42f17.png) - page-flip - drmModePageFlip 和 drmModeSetCrtc 一样，用于更新显示内容 - drmModePageFlip 只会等到 VSYNC 事件到来之后才会真正更新 framebuffer。而 drmModeSetCrtc 会立即执行 framebuffer 切换 - [drmModeSetCrtc 对于某些硬件可能会造成撕裂（tear effect） 问题，而 drmModePageFlip 不会造成这种问题](https://blog.csdn.net/hexiaolong2009/article/details/79319512) - 伪代码 ![伪代码](images/860347a147c7dede881404c08a5eba8a04f02c9afa8920ff295f490c5756fe4a.png) - drmHandleEvent()函数，该函数内部以阻塞的形式等待底层驱动返回相应的vblank事件，以确保和VSYNC同步。需要注意的是，drmModePageFlip()不允许在1个VSYNC周期内被调用多次，否则只有第一次调用有效，后面几次调用都会返回-EBUSY错误（-16 - 实际代码 ![实际代码](images/c9b214cad62bec4663d6a32ab90675b9b6a25197edf58397bf83be842072d9f5.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;signal.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint32_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf[2]; &gt; static int terminate; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo, uint32_t color) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; uint32_t i; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; for (i = 0; i &lt; (bo-&gt;size / 4); i&#43;&#43;) &gt; bo-&gt;vaddr[i] = color; &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; static void modeset_page_flip_handler(int fd, uint32_t frame, &gt; uint32_t sec, uint32_t usec, &gt; void *data) &gt; { &gt; static int i = 0; &gt; uint32_t crtc_id = *(uint32_t *)data; &gt; i ^= 1; &gt; drmModePageFlip(fd, crtc_id, buf[i].fb_id, &gt; DRM_MODE_PAGE_FLIP_EVENT, data); &gt; usleep(500000); &gt; } &gt; static void sigint_handler(int arg) &gt; { &gt; terminate = 1; &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmEventContext ev = {}; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; /* register CTRL&#43;C terminate interrupt */ &gt; signal(SIGINT, sigint_handler); &gt; ev.version = DRM_EVENT_CONTEXT_VERSION; &gt; ev.page_flip_handler = modeset_page_flip_handler; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf[0].width = conn-&gt;modes[0].hdisplay; &gt; buf[0].height = conn-&gt;modes[0].vdisplay; &gt; buf[1].width = conn-&gt;modes[0].hdisplay; &gt; buf[1].height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf[0], 0xff0000); &gt; modeset_create_fb(fd, &amp;buf[1], 0x0000ff); &gt; drmModeSetCrtc(fd, crtc_id, buf[0].fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; drmModePageFlip(fd, crtc_id, buf[0].fb_id, &gt; DRM_MODE_PAGE_FLIP_EVENT, &amp;crtc_id); &gt; while (!terminate) { &gt; drmHandleEvent(fd, &amp;ev); &gt; } &gt; modeset_destroy_fb(fd, &amp;buf[1]); &gt; modeset_destroy_fb(fd, &amp;buf[0]); &gt; drmModeFreeConnector(conn); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - plane - Plane 是连接 FB 和 CRTC 的纽带，是内存的搬运工 - 伪代码 ![伪代码](images/f71950016241683f0d3d5987baeb8dee4e1cf0879435c03241bfaeb413ee2046.png) - ![632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png](images/632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png) - 当 SRC 与 CRTC 的 X/Y 不相等时，则实现了平移的效果； - 当 SRC 与 CRTC 的 W/H 不相等时，则实现了缩放的效果； - 当 SRC 与 FrameBuffer 的 W/H 不相等时，则实现了裁剪的效果； - 设置 DRM_CLIENT_CAP_UNIVERSAL_PLANES 的目的 - 如果不设置，drmModeGetPlaneResources()就只会返回 Overlay Plane，其他Plane都不会返回。而如果设置了，DRM驱动则会返回所有支持的Plane资源，包括cursor、overlay和primary - drmModeSetPlane 函数调用之前，必须先通过drmModeSetCrtc()初始化整个显示链路，否则Plane设置将无效 - 实际代码 ![实际代码](images/85cc7d9bceb59e6db99babeb611f17fb2d32dfff2d05d5034998ad05d8854f46.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; drmModePlaneRes *plane_res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; uint32_t plane_id; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1); &gt; plane_res = drmModeGetPlaneResources(fd); &gt; plane_id = plane_res-&gt;planes[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmModeSetCrtc(fd, crtc_id, buf.fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; getchar(); &gt; /* crop the rect from framebuffer(100, 150) to crtc(50, 50) */ &gt; drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0, &gt; 50, 50, 320, 320, &gt; 100 &lt;&lt; 16, 150 &lt;&lt; 16, 320 &lt;&lt; 16, 320 &lt;&lt; 16); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreePlaneResources(plane_res); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 一个高级的 plane 所具有的功能 ![一个高级的 plane 所具有的功能](images/8564d8fdf6326783681e6da752bd9d7ef264da2a8a66f1f7600a5bccc152fc21.png) - 这些功能都由硬件直接完成，而非软件实现 - 在 drm 框架中，plane 分为 3 中类型 - cursor - 光标图层，一般用于PC系统，用于显示鼠标 - overlay - 叠加图层，通常用于YUV格式的视频图层 - primary - 主要图层，通常用于仅支持RGB格式的简单图层 - [Property](https://www.kernel.org/doc/html/latest/gpu/drm-kms.html#kms-properties) - 由 3 部分组成 - name - id - property 在 DRM 框架中全局唯一的标识符 - value - 作用 - 减少上层应用接口的维护工作量 - 当开发者有新的功能需要添加时，无需增加新的函数名和IOCTL，只需在底层驱动中新增一个property，然后在自己的应用程序中获取/操作该property的值即可 - 增强了参数设置的灵活性 - 一次IOCTL可以同时设置多个property，减少了user space与kernel space切换的次数，同时最大限度的满足了不同硬件对于参数设置的要求，提高了软件效率 - property type - enum - bitmask - range - signed range - object - 值用 drm_mode_object ID来表示 - 目前的DRM架构中仅用到 2 个Object Property，它们分别是 &#34;FB_ID&#34; 和 &#34;CRTC_ID&#34; ，它们的 property 值分别表示framebuffer object ID 和 crtc object ID - blob - 值用 blob object ID 来表示 - blob 即用来存放自定义的结构体的区域 - &#34;MODE_ID&#34; ，它的值为blob object ID，drm驱动可以根据该ID找到对应的drm_property_blob结构体，该结构体中存放着modeinfo的相关信息 - IMMUTABLE TYPE - 表示该property为只读，应用程序无法修改它的值，如&#34;IN_FORMATS&#34; - ATOMIC TYPE - 表示该property只有在drm应用程序（drm client）支持ATOMIC操作时才可见 - standard properties - 在任何平台上都会被创建 - CRTC ![CRTC](images/20162428b4b5fadfe0955a274f7057bf30e5a855d2211374459b2f0651444968.png) - 可选的 ![可选的](images/c98c79915cebeb46382df0e4b7a04624b50d23b5102f5be73818644491943c23.png) - PLANE ![PLANE](images/2f85d56e7949f1fd9ea9d2bcbbf66daf5da3f5fef11523395783ecb143448453.png) - 可选的 ![可选的](images/5c5fb3dafb2184cd4a687c3f00d3fe1c68a4cc6447b9e6889757550b61778afb.png) - CONNECTOR ![CONNECTOR](images/8e204dee4add9884c2bef0942b457c554de3e340580c21dd121fdd9b8e11ae43.png) - 可选的 ![可选的](images/631c2c5c969bf941a25f21ae9575ab7dc52ab05211095cedd52bb3c16cc4eba6.png) - [操作 property](https://blog.ffwll.ch/2015/08/atomic-modesetting-design-overview.html) - 通过 name 来获取 property，通过 id 来操作 property，通过 value 来修改 property 的值 - 代码描述 ![代码描述](images/e770039b102c81471df0a2edc7e9c6b3b435fab41c20c73beb54e621c71d63a8.png) - 在libdrm中，所有的操作都是以Object ID来进行访问的，因此要操作property，首先需要获取该property的Object ID - CRTC - 伪代码 ![伪代码](images/08e7d5cf193521979c8d301cb77b62baa4677317742811817f62e5e158cc52a6.png) - 凡是被 DRM_MODE_PROP_ATOMIC 修饰过的 property，只有在 drm 应用程序支持 Atomic操作时才可见，否则该 property 对应用程序不可见。因此通过设置 DRM_CLIENT_CAP_ATOMIC 这个flag，来告知DRM驱动该应用程序支持Atomic操作 - 实际代码 ![实际代码](images/ebaeed36079747bc8aa93505edfeca47059868f4dd8c1935535c847aa260a850.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; static uint32_t get_property_id(int fd, drmModeObjectProperties *props, &gt; const char *name) &gt; { &gt; drmModePropertyPtr property; &gt; uint32_t i, id = 0; &gt; /* find property according to the name */ &gt; for (i = 0; i &lt; props-&gt;count_props; i&#43;&#43;) { &gt; property = drmModeGetProperty(fd, props-&gt;props[i]); &gt; if (!strcmp(property-&gt;name, name)) &gt; id = property-&gt;prop_id; &gt; drmModeFreeProperty(property); &gt; if (id) &gt; break; &gt; } &gt; return id; &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; drmModePlaneRes *plane_res; &gt; drmModeObjectProperties *props; &gt; drmModeAtomicReq *req; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; uint32_t plane_id; &gt; uint32_t blob_id; &gt; uint32_t property_crtc_id; &gt; uint32_t property_mode_id; &gt; uint32_t property_active; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1); &gt; plane_res = drmModeGetPlaneResources(fd); &gt; plane_id = plane_res-&gt;planes[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1); &gt; /* get connector properties */ &gt; props = drmModeObjectGetProperties(fd, conn_id,	DRM_MODE_OBJECT_CONNECTOR); &gt; property_crtc_id = get_property_id(fd, props, &#34;CRTC_ID&#34;); &gt; drmModeFreeObjectProperties(props); &gt; /* get crtc properties */ &gt; props = drmModeObjectGetProperties(fd, crtc_id, DRM_MODE_OBJECT_CRTC); &gt; property_active = get_property_id(fd, props, &#34;ACTIVE&#34;); &gt; property_mode_id = get_property_id(fd, props, &#34;MODE_ID&#34;); &gt; drmModeFreeObjectProperties(props); &gt; /* create blob to store current mode, and retun the blob id */ &gt; drmModeCreatePropertyBlob(fd, &amp;conn-&gt;modes[0], &gt; sizeof(conn-&gt;modes[0]), &amp;blob_id); &gt; /* start modeseting */ &gt; req = drmModeAtomicAlloc(); &gt; drmModeAtomicAddProperty(req, crtc_id, property_active, 1); &gt; drmModeAtomicAddProperty(req, crtc_id, property_mode_id, blob_id); &gt; drmModeAtomicAddProperty(req, conn_id, property_crtc_id, crtc_id); &gt; drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_ALLOW_MODESET, NULL); &gt; drmModeAtomicFree(req); &gt; printf(&#34;drmModeAtomicCommit SetCrtc\n&#34;); &gt; getchar(); &gt; drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0, &gt; 50, 50, 320, 320, &gt; 0, 0, 320 &lt;&lt; 16, 320 &lt;&lt; 16); &gt; printf(&#34;drmModeSetPlane\n&#34;); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreePlaneResources(plane_res); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id） ![原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id）](images/396c5623631c89f24adbd4b35ae1a5a8f1dc5a7dcdd9ee422a2bcfa5b63dce5e.png) - 代码没有添加对 fb_id 的操作，因此它的作用只是初始化CRTC/ENCODER/CONNECTOR硬件，以及建立硬件链路的连接关系，并不会显示framebuffer的内容，即保持黑屏状态。framebuffer的显示将由后面的 drmModeSetPlane() 操作来完成 - drmModeSetPlane() 调用之前，必须先调用drmModeSetCrtc() 初始化底层硬件，否则plane设置将无效。而通过上面的程序运行结果可以证明，drmModeAtomicCommit() 操作同样可以初始化底层硬件。 - PLANE - 当初传入 drmModeSetPlane 对应的参数 ![当初传入 drmModeSetPlane 对应的参数](images/e85ea5163ddca68d04bb3efb208fd1408f2d2491fcc77309ac1352c756aaa854.png) - 对应的 drmModeSetPlane ![对应的 drmModeSetPlane](images/bbd73527a9e1300ca9ffbce23ae515860ea5f3d3dee378fb47652d24026d1751.png) - 两者的对比 ![两者的对比](images/90184ecc752fd2b75fc4fab334f5a411bb02114dda30c0bb655544a13fef330a.png) - flags 参数 - DRM_MODE_PAGE_FLIP_EVENT - 请求底层驱动发送PAGE_FLIP事件，上层应用需要调用 drmHandleEvent() 来接收并处理相应事件 - DRM_MODE_ATOMIC_TEST_ONLY - 仅用于试探本次commit操作是否能成功，不会操作真正的硬件寄存器 - 不能和 DRM_MODE_PAGE_FLIP_EVENT 同时使用 - DRM_MODE_ATOMIC_NONBLOCK - 允许本次commit操作异步执行，即无需等待上一次commit操作彻底执行完成，就可以发起本次操作 - drmModeAtomicCommit() 默认以BLOCK（同步）方式执行 - DRM_MODE_ATOMIC_ALLOW_MODESET - 告诉底层驱动，本次commit操作修改到了modeseting相关的参数，需要执行一次full modeset动作">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="website">
+
+
+  <meta itemprop="name" content="DRM（Direct Redering Manager）">
+  <meta itemprop="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # DRM（Direct Redering Manager） - 简介 - linux 主流的图形显示框架 - 可以同一管理 GPU 和 Display 驱动，方便管理和维护 - 从模块上划分，可以划分为 3 个部分 - libdrm - 对底层接口进行封装，向上层提供通用的 API 接口 - 主要是对各种 ioctl 接口进行封装 - KMS（Kernel Mode Setting） - 功能 - 更新画面 - 显示 buffer 的切换 - 多图层的合成方式 - 每个图层的显示位置 - 设置显示参数 - 分辨率 - 刷新率 - 电源状态（休眠唤醒） - 等 - 基本元素 - CRTC（Cathode Ray Tube Controller） - 阴极射线显像管控制器 - 电子枪打出的电子撞击到屏幕上的荧光物质使其发光。只要控制电子枪从左到右扫完一行(也就是扫描一行)，然后 从上到下扫描完所有行，这样一帧图像就显示出来了。也就是说，显示一帧图像电子枪是按照 ‘Z’形在运动，当扫描速度很快的时候看起来就是一幅完成的画面了 - 对显示 buffer 进行扫描，并产生时序信号的硬件模块 - 水平同步信号（Horizontal Sync, HSync） - 每一行像素数据传输完毕后，HSync 信号会触发一次，告知显示器回到该行的起始位置，准备绘制下一行 - HSync 信号确保图像在每行的显示开始和结束的时间点正确 - 垂直同步信号（Vertical Sync, VSync） - VSync 信号在每一帧图像绘制完成后触发一次，告诉显示器开始绘制下一帧图像 - VSync 信号决定帧刷新率（帧率），即每秒钟显示器更新屏幕的次数 - 前沿间隔（Front Porch） - 水平或垂直同步信号之前的一段间隔，提供一些缓冲时间，确保扫描光束（在 CRT 中）有足够时间返回屏幕的起始位置 - 后沿间隔（Back Porch） - 水平或垂直同步信号之后的一段间隔，确保显示设备有时间准备下一行或下一帧的显示 - 在现代 Linux 系统中，CRTC 不仅用于 CRT 显示器的控制，它也被用来驱动各种类型的显示设备，包括 LCD 和 OLED 屏幕 - ENCODER - 负责将 CRTC 输出的 timing 时序转换成外部设备所需要的信号的模块，如 HDMI 转换器或DSI Controller - CONNECTOR - 连接物理显示设备的连接器，如HDMI、DisplayPort、DSI总线，通常和Encoder驱动绑定在一起 - PLANE - 硬件图层，有的Display硬件支持多层合成显示，但所有的Display Controller至少要有1个plane - FB - Framebuffer，单个图层的显示内容，唯一一个和硬件无关的基本元素 - VBLANK - 软件和硬件的同步机制，RGB时序中的垂直消影区，软件通常使用硬件VSYNC来实现 - property - 任何你想设置的参数，都可以做成property，是DRM驱动中最灵活、最方便的Mode setting机制 - GEM（Graphic Execution Manager） - 功能 - 主要负责显示 buffer 的分配和释放 - GPU 唯一用到 DRM 的地方 - 基本元素 - DUMB - 只支持连续物理内存，基于kernel中通用CMA API实现，多用于小分辨率简单场景 - PRIME - 连续、非连续物理内存都支持，基于DMA-BUF机制，可以实现buffer共享，多用于大内存复杂场景 - fence - buffer同步机制，基于内核dma_fence机制实现，用于防止显示内容出现异步问题 - ![5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png](images/5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png) - 使用 DRM 驱动 - 编译参数：gcc &amp;lt;source-code&amp;gt; -I/usr/include/libdrm -ldrm - single/double buffer - 伪代码 ![伪代码](images/2fe16c9fcd9832509faabbc8a5b5aa999a40ba9dca655d02b76cbf4e78de4e0c.png) - 实际代码 ![实际代码](images/e65163c09ff3151947e7881be1a72b4962750277a78f4422faa9bd16e32e602e.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; /* create a dumb-buffer, the pixel format is XRGB888 */ &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; /* bind the dumb-buffer to an FB object */ &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; /* map the dumb-buffer to userspace */ &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; /* initialize the dumb-buffer with white-color */ &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmModeSetCrtc(fd, crtc_id, buf.fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 其中 drmModeSetCrtc 是一个关键的函数,需要 crtc_id、connector_id、fb_id、drm_mode 这几个参数 - 为了获取 crtc_id 和 connector_id，需要调用 drmModeGetResources() - 为了获取 fb_id，需要调用 drmModeAddFB() - 为了获取 drm_mode，需要调用 drmModeGetConnector - 单个 buffer 的缺点是如果修改画面内容，只能对 mmap 后的 buffer 进行修改，这会导致用户能明显地在屏幕上看到软件修改 buffer 的过程 - 可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个 ![可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个](images/ad1f0822995bf28e2f6ad3f2a401aaac442391fe9bd8ea9859a507b78ab42f17.png) - page-flip - drmModePageFlip 和 drmModeSetCrtc 一样，用于更新显示内容 - drmModePageFlip 只会等到 VSYNC 事件到来之后才会真正更新 framebuffer。而 drmModeSetCrtc 会立即执行 framebuffer 切换 - [drmModeSetCrtc 对于某些硬件可能会造成撕裂（tear effect） 问题，而 drmModePageFlip 不会造成这种问题](https://blog.csdn.net/hexiaolong2009/article/details/79319512) - 伪代码 ![伪代码](images/860347a147c7dede881404c08a5eba8a04f02c9afa8920ff295f490c5756fe4a.png) - drmHandleEvent()函数，该函数内部以阻塞的形式等待底层驱动返回相应的vblank事件，以确保和VSYNC同步。需要注意的是，drmModePageFlip()不允许在1个VSYNC周期内被调用多次，否则只有第一次调用有效，后面几次调用都会返回-EBUSY错误（-16 - 实际代码 ![实际代码](images/c9b214cad62bec4663d6a32ab90675b9b6a25197edf58397bf83be842072d9f5.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;signal.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint32_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf[2]; &gt; static int terminate; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo, uint32_t color) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; uint32_t i; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; for (i = 0; i &lt; (bo-&gt;size / 4); i&#43;&#43;) &gt; bo-&gt;vaddr[i] = color; &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; static void modeset_page_flip_handler(int fd, uint32_t frame, &gt; uint32_t sec, uint32_t usec, &gt; void *data) &gt; { &gt; static int i = 0; &gt; uint32_t crtc_id = *(uint32_t *)data; &gt; i ^= 1; &gt; drmModePageFlip(fd, crtc_id, buf[i].fb_id, &gt; DRM_MODE_PAGE_FLIP_EVENT, data); &gt; usleep(500000); &gt; } &gt; static void sigint_handler(int arg) &gt; { &gt; terminate = 1; &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmEventContext ev = {}; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; /* register CTRL&#43;C terminate interrupt */ &gt; signal(SIGINT, sigint_handler); &gt; ev.version = DRM_EVENT_CONTEXT_VERSION; &gt; ev.page_flip_handler = modeset_page_flip_handler; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf[0].width = conn-&gt;modes[0].hdisplay; &gt; buf[0].height = conn-&gt;modes[0].vdisplay; &gt; buf[1].width = conn-&gt;modes[0].hdisplay; &gt; buf[1].height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf[0], 0xff0000); &gt; modeset_create_fb(fd, &amp;buf[1], 0x0000ff); &gt; drmModeSetCrtc(fd, crtc_id, buf[0].fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; drmModePageFlip(fd, crtc_id, buf[0].fb_id, &gt; DRM_MODE_PAGE_FLIP_EVENT, &amp;crtc_id); &gt; while (!terminate) { &gt; drmHandleEvent(fd, &amp;ev); &gt; } &gt; modeset_destroy_fb(fd, &amp;buf[1]); &gt; modeset_destroy_fb(fd, &amp;buf[0]); &gt; drmModeFreeConnector(conn); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - plane - Plane 是连接 FB 和 CRTC 的纽带，是内存的搬运工 - 伪代码 ![伪代码](images/f71950016241683f0d3d5987baeb8dee4e1cf0879435c03241bfaeb413ee2046.png) - ![632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png](images/632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png) - 当 SRC 与 CRTC 的 X/Y 不相等时，则实现了平移的效果； - 当 SRC 与 CRTC 的 W/H 不相等时，则实现了缩放的效果； - 当 SRC 与 FrameBuffer 的 W/H 不相等时，则实现了裁剪的效果； - 设置 DRM_CLIENT_CAP_UNIVERSAL_PLANES 的目的 - 如果不设置，drmModeGetPlaneResources()就只会返回 Overlay Plane，其他Plane都不会返回。而如果设置了，DRM驱动则会返回所有支持的Plane资源，包括cursor、overlay和primary - drmModeSetPlane 函数调用之前，必须先通过drmModeSetCrtc()初始化整个显示链路，否则Plane设置将无效 - 实际代码 ![实际代码](images/85cc7d9bceb59e6db99babeb611f17fb2d32dfff2d05d5034998ad05d8854f46.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; drmModePlaneRes *plane_res; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; uint32_t plane_id; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1); &gt; plane_res = drmModeGetPlaneResources(fd); &gt; plane_id = plane_res-&gt;planes[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmModeSetCrtc(fd, crtc_id, buf.fb_id, &gt; 0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]); &gt; getchar(); &gt; /* crop the rect from framebuffer(100, 150) to crtc(50, 50) */ &gt; drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0, &gt; 50, 50, 320, 320, &gt; 100 &lt;&lt; 16, 150 &lt;&lt; 16, 320 &lt;&lt; 16, 320 &lt;&lt; 16); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreePlaneResources(plane_res); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 一个高级的 plane 所具有的功能 ![一个高级的 plane 所具有的功能](images/8564d8fdf6326783681e6da752bd9d7ef264da2a8a66f1f7600a5bccc152fc21.png) - 这些功能都由硬件直接完成，而非软件实现 - 在 drm 框架中，plane 分为 3 中类型 - cursor - 光标图层，一般用于PC系统，用于显示鼠标 - overlay - 叠加图层，通常用于YUV格式的视频图层 - primary - 主要图层，通常用于仅支持RGB格式的简单图层 - [Property](https://www.kernel.org/doc/html/latest/gpu/drm-kms.html#kms-properties) - 由 3 部分组成 - name - id - property 在 DRM 框架中全局唯一的标识符 - value - 作用 - 减少上层应用接口的维护工作量 - 当开发者有新的功能需要添加时，无需增加新的函数名和IOCTL，只需在底层驱动中新增一个property，然后在自己的应用程序中获取/操作该property的值即可 - 增强了参数设置的灵活性 - 一次IOCTL可以同时设置多个property，减少了user space与kernel space切换的次数，同时最大限度的满足了不同硬件对于参数设置的要求，提高了软件效率 - property type - enum - bitmask - range - signed range - object - 值用 drm_mode_object ID来表示 - 目前的DRM架构中仅用到 2 个Object Property，它们分别是 &#34;FB_ID&#34; 和 &#34;CRTC_ID&#34; ，它们的 property 值分别表示framebuffer object ID 和 crtc object ID - blob - 值用 blob object ID 来表示 - blob 即用来存放自定义的结构体的区域 - &#34;MODE_ID&#34; ，它的值为blob object ID，drm驱动可以根据该ID找到对应的drm_property_blob结构体，该结构体中存放着modeinfo的相关信息 - IMMUTABLE TYPE - 表示该property为只读，应用程序无法修改它的值，如&#34;IN_FORMATS&#34; - ATOMIC TYPE - 表示该property只有在drm应用程序（drm client）支持ATOMIC操作时才可见 - standard properties - 在任何平台上都会被创建 - CRTC ![CRTC](images/20162428b4b5fadfe0955a274f7057bf30e5a855d2211374459b2f0651444968.png) - 可选的 ![可选的](images/c98c79915cebeb46382df0e4b7a04624b50d23b5102f5be73818644491943c23.png) - PLANE ![PLANE](images/2f85d56e7949f1fd9ea9d2bcbbf66daf5da3f5fef11523395783ecb143448453.png) - 可选的 ![可选的](images/5c5fb3dafb2184cd4a687c3f00d3fe1c68a4cc6447b9e6889757550b61778afb.png) - CONNECTOR ![CONNECTOR](images/8e204dee4add9884c2bef0942b457c554de3e340580c21dd121fdd9b8e11ae43.png) - 可选的 ![可选的](images/631c2c5c969bf941a25f21ae9575ab7dc52ab05211095cedd52bb3c16cc4eba6.png) - [操作 property](https://blog.ffwll.ch/2015/08/atomic-modesetting-design-overview.html) - 通过 name 来获取 property，通过 id 来操作 property，通过 value 来修改 property 的值 - 代码描述 ![代码描述](images/e770039b102c81471df0a2edc7e9c6b3b435fab41c20c73beb54e621c71d63a8.png) - 在libdrm中，所有的操作都是以Object ID来进行访问的，因此要操作property，首先需要获取该property的Object ID - CRTC - 伪代码 ![伪代码](images/08e7d5cf193521979c8d301cb77b62baa4677317742811817f62e5e158cc52a6.png) - 凡是被 DRM_MODE_PROP_ATOMIC 修饰过的 property，只有在 drm 应用程序支持 Atomic操作时才可见，否则该 property 对应用程序不可见。因此通过设置 DRM_CLIENT_CAP_ATOMIC 这个flag，来告知DRM驱动该应用程序支持Atomic操作 - 实际代码 ![实际代码](images/ebaeed36079747bc8aa93505edfeca47059868f4dd8c1935535c847aa260a850.png) &gt; #define _GNU_SOURCE &gt; #include &lt;errno.h&gt; &gt; #include &lt;fcntl.h&gt; &gt; #include &lt;stdbool.h&gt; &gt; #include &lt;stdint.h&gt; &gt; #include &lt;stdio.h&gt; &gt; #include &lt;stdlib.h&gt; &gt; #include &lt;string.h&gt; &gt; #include &lt;sys/mman.h&gt; &gt; #include &lt;time.h&gt; &gt; #include &lt;unistd.h&gt; &gt; #include &lt;xf86drm.h&gt; &gt; #include &lt;xf86drmMode.h&gt; &gt; struct buffer_object { &gt; uint32_t width; &gt; uint32_t height; &gt; uint32_t pitch; &gt; uint32_t handle; &gt; uint32_t size; &gt; uint8_t *vaddr; &gt; uint32_t fb_id; &gt; }; &gt; struct buffer_object buf; &gt; static int modeset_create_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_create_dumb create = {}; &gt; struct drm_mode_map_dumb map = {}; &gt; create.width = bo-&gt;width; &gt; create.height = bo-&gt;height; &gt; create.bpp = 32; &gt; drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create); &gt; bo-&gt;pitch = create.pitch; &gt; bo-&gt;size = create.size; &gt; bo-&gt;handle = create.handle; &gt; drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch, &gt; bo-&gt;handle, &amp;bo-&gt;fb_id); &gt; map.handle = create.handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map); &gt; bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE, &gt; MAP_SHARED, fd, map.offset); &gt; memset(bo-&gt;vaddr, 0xff, bo-&gt;size); &gt; return 0; &gt; } &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo) &gt; { &gt; struct drm_mode_destroy_dumb destroy = {}; &gt; drmModeRmFB(fd, bo-&gt;fb_id); &gt; munmap(bo-&gt;vaddr, bo-&gt;size); &gt; destroy.handle = bo-&gt;handle; &gt; drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy); &gt; } &gt; static uint32_t get_property_id(int fd, drmModeObjectProperties *props, &gt; const char *name) &gt; { &gt; drmModePropertyPtr property; &gt; uint32_t i, id = 0; &gt; /* find property according to the name */ &gt; for (i = 0; i &lt; props-&gt;count_props; i&#43;&#43;) { &gt; property = drmModeGetProperty(fd, props-&gt;props[i]); &gt; if (!strcmp(property-&gt;name, name)) &gt; id = property-&gt;prop_id; &gt; drmModeFreeProperty(property); &gt; if (id) &gt; break; &gt; } &gt; return id; &gt; } &gt; int main(int argc, char **argv) &gt; { &gt; int fd; &gt; drmModeConnector *conn; &gt; drmModeRes *res; &gt; drmModePlaneRes *plane_res; &gt; drmModeObjectProperties *props; &gt; drmModeAtomicReq *req; &gt; uint32_t conn_id; &gt; uint32_t crtc_id; &gt; uint32_t plane_id; &gt; uint32_t blob_id; &gt; uint32_t property_crtc_id; &gt; uint32_t property_mode_id; &gt; uint32_t property_active; &gt; fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC); &gt; res = drmModeGetResources(fd); &gt; crtc_id = res-&gt;crtcs[0]; &gt; conn_id = res-&gt;connectors[0]; &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1); &gt; plane_res = drmModeGetPlaneResources(fd); &gt; plane_id = plane_res-&gt;planes[0]; &gt; conn = drmModeGetConnector(fd, conn_id); &gt; buf.width = conn-&gt;modes[0].hdisplay; &gt; buf.height = conn-&gt;modes[0].vdisplay; &gt; modeset_create_fb(fd, &amp;buf); &gt; drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1); &gt; /* get connector properties */ &gt; props = drmModeObjectGetProperties(fd, conn_id,	DRM_MODE_OBJECT_CONNECTOR); &gt; property_crtc_id = get_property_id(fd, props, &#34;CRTC_ID&#34;); &gt; drmModeFreeObjectProperties(props); &gt; /* get crtc properties */ &gt; props = drmModeObjectGetProperties(fd, crtc_id, DRM_MODE_OBJECT_CRTC); &gt; property_active = get_property_id(fd, props, &#34;ACTIVE&#34;); &gt; property_mode_id = get_property_id(fd, props, &#34;MODE_ID&#34;); &gt; drmModeFreeObjectProperties(props); &gt; /* create blob to store current mode, and retun the blob id */ &gt; drmModeCreatePropertyBlob(fd, &amp;conn-&gt;modes[0], &gt; sizeof(conn-&gt;modes[0]), &amp;blob_id); &gt; /* start modeseting */ &gt; req = drmModeAtomicAlloc(); &gt; drmModeAtomicAddProperty(req, crtc_id, property_active, 1); &gt; drmModeAtomicAddProperty(req, crtc_id, property_mode_id, blob_id); &gt; drmModeAtomicAddProperty(req, conn_id, property_crtc_id, crtc_id); &gt; drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_ALLOW_MODESET, NULL); &gt; drmModeAtomicFree(req); &gt; printf(&#34;drmModeAtomicCommit SetCrtc\n&#34;); &gt; getchar(); &gt; drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0, &gt; 50, 50, 320, 320, &gt; 0, 0, 320 &lt;&lt; 16, 320 &lt;&lt; 16); &gt; printf(&#34;drmModeSetPlane\n&#34;); &gt; getchar(); &gt; modeset_destroy_fb(fd, &amp;buf); &gt; drmModeFreeConnector(conn); &gt; drmModeFreePlaneResources(plane_res); &gt; drmModeFreeResources(res); &gt; close(fd); &gt; return 0; &gt; } - 原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id） ![原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id）](images/396c5623631c89f24adbd4b35ae1a5a8f1dc5a7dcdd9ee422a2bcfa5b63dce5e.png) - 代码没有添加对 fb_id 的操作，因此它的作用只是初始化CRTC/ENCODER/CONNECTOR硬件，以及建立硬件链路的连接关系，并不会显示framebuffer的内容，即保持黑屏状态。framebuffer的显示将由后面的 drmModeSetPlane() 操作来完成 - drmModeSetPlane() 调用之前，必须先调用drmModeSetCrtc() 初始化底层硬件，否则plane设置将无效。而通过上面的程序运行结果可以证明，drmModeAtomicCommit() 操作同样可以初始化底层硬件。 - PLANE - 当初传入 drmModeSetPlane 对应的参数 ![当初传入 drmModeSetPlane 对应的参数](images/e85ea5163ddca68d04bb3efb208fd1408f2d2491fcc77309ac1352c756aaa854.png) - 对应的 drmModeSetPlane ![对应的 drmModeSetPlane](images/bbd73527a9e1300ca9ffbce23ae515860ea5f3d3dee378fb47652d24026d1751.png) - 两者的对比 ![两者的对比](images/90184ecc752fd2b75fc4fab334f5a411bb02114dda30c0bb655544a13fef330a.png) - flags 参数 - DRM_MODE_PAGE_FLIP_EVENT - 请求底层驱动发送PAGE_FLIP事件，上层应用需要调用 drmHandleEvent() 来接收并处理相应事件 - DRM_MODE_ATOMIC_TEST_ONLY - 仅用于试探本次commit操作是否能成功，不会操作真正的硬件寄存器 - 不能和 DRM_MODE_PAGE_FLIP_EVENT 同时使用 - DRM_MODE_ATOMIC_NONBLOCK - 允许本次commit操作异步执行，即无需等待上一次commit操作彻底执行完成，就可以发起本次操作 - drmModeAtomicCommit() 默认以BLOCK（同步）方式执行 - DRM_MODE_ATOMIC_ALLOW_MODESET - 告诉底层驱动，本次commit操作修改到了modeseting相关的参数，需要执行一次full modeset动作">
+  <meta itemprop="wordCount" content="2144">
+
+<title>DRM（Direct Redering Manager） | Cline&#39;s Blog</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/">
+<link rel="stylesheet" href="/book.min.f33e2fcae268b3e38e7ce51bd3fc7e55dfb8a73923461855109e1b22515a3cf6.css" integrity="sha256-8z4vyuJos&#43;OOfOUb0/x&#43;Vd&#43;4pzkjRhhVEJ4bIlFaPPY=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.b3b1dff44933039d6756819b1a5cd68b668c8285eaf150d2481af3e3307ecb08.js" integrity="sha256-s7Hf9EkzA51nVoGbGlzWi2aMgoXq8VDSSBrz4zB&#43;ywg=" crossorigin="anonymous"></script>
+
+
+<link rel="alternate" type="application/rss+xml" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/index.xml" title="Cline's Blog" />
+
+  <link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+onload="renderMathInElement(document.body,{
+  delimiters: [
+    {left: '$$', right: '$$', display: true},
+    {left: '$', right: '$', display: false},
+    {left: '\\(', right: '\\)', display: false},
+    {left: '\\[', right: '\\]', display: true}
+  ]
+});"></script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/markmap-toolbar@0.18.12/dist/style.css">
+
+<script>
+  window.markmap = window.markmap || {};
+  window.markmap.autoLoader = Object.assign(
+    {},
+    window.markmap.autoLoader || {},
+    { manual: true }
+  );
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/markmap-autoloader@0.18.12"></script>
+<script>
+  (function () {
+    function convertMarkmapBlocks() {
+      var codeBlocks = document.querySelectorAll('pre > code.language-markmap');
+      codeBlocks.forEach(function (code) {
+        var pre = code.parentElement;
+        if (!pre || pre.dataset.markmap === 'converted') return;
+        var wrapper = document.createElement('div');
+        wrapper.className = 'markmap';
+        wrapper.textContent = code.textContent || '';
+        pre.dataset.markmap = 'converted';
+        pre.replaceWith(wrapper);
+      });
+    }
+
+    function renderMarkmaps() {
+      if (window.markmap &&
+          window.markmap.autoLoader &&
+          typeof window.markmap.autoLoader.renderAll === 'function') {
+        window.markmap.autoLoader.renderAll();
+      } else {
+        window.requestAnimationFrame(renderMarkmaps);
+      }
+    }
+
+    function initMarkmap() {
+      convertMarkmapBlocks();
+      renderMarkmaps();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initMarkmap);
+    } else {
+      initMarkmap();
+    }
+  })();
+</script>
+
+<style>
+pre > code.language-markmap {
+  display: none;
+}
+.markmap {
+  min-height: var(--markmap-min-height, 420px);
+}
+.markmap svg.markmap {
+  min-height: inherit;
+  width: 100%;
+  height: 100%;
+}
+.markmap img {
+  max-width: 420px;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+}
+svg.markmap text {
+  fill: var(--body-font-color, #e9ecef);
+}
+svg.markmap foreignObject,
+svg.markmap foreignObject div {
+  color: var(--body-font-color, #e9ecef) !important;
+  fill: var(--body-font-color, #e9ecef) !important;
+}
+svg.markmap .markmap-foreign {
+  color: var(--body-font-color, #e9ecef) !important;
+}
+</style>
+
+
+</head>
+<body dir="ltr" class="book-kind-section book-type-docs">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Cline&#39;s Blog</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c789560c5059a6ac73733d4781efdb32" class="toggle"  />
+    <label for="section-c789560c5059a6ac73733d4781efdb32" class="flex">
+      <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/" class="">
+        数据结构与算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-29655e2c0d4dc28f7de3eddc246b74a8" class="toggle"  />
+    <label for="section-29655e2c0d4dc28f7de3eddc246b74a8" class="flex">
+      <a role="button" class="">
+        算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-419514e3842fef1c4f9a7bd9fbafd85d" class="toggle"  />
+    <label for="section-419514e3842fef1c4f9a7bd9fbafd85d" class="flex">
+      <a role="button" class="">
+        排序算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E6%8F%92%E5%85%A5%E6%8E%92%E5%BA%8F/" class="">
+      插入排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E9%80%89%E6%8B%A9%E6%8E%92%E5%BA%8F/" class="">
+      选择排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%86%92%E6%B3%A1%E6%8E%92%E5%BA%8F/" class="">
+      冒泡排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BD%92%E5%B9%B6%E6%8E%92%E5%BA%8F/" class="">
+      归并排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%B8%8C%E5%B0%94%E6%8E%92%E5%BA%8F/" class="">
+      希尔排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%A0%86%E6%8E%92%E5%BA%8F/" class="">
+      堆排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BF%AB%E9%80%9F%E6%8E%92%E5%BA%8F/" class="">
+      快速排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f3a690d587b5154a4be0b506bfa14778" class="toggle"  />
+    <label for="section-f3a690d587b5154a4be0b506bfa14778" class="flex">
+      <a role="button" class="">
+        线性时间排序</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E6%A1%B6%E6%8E%92%E5%BA%8F/" class="">
+      桶排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E5%9F%BA%E6%95%B0radix%E6%8E%92%E5%BA%8F/" class="">
+      基数（radix）排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E8%AE%A1%E6%95%B0%E6%8E%92%E5%BA%8F/" class="">
+      计数排序</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-39c6304eb1347c5e42e2c312faa76fad" class="toggle"  />
+    <label for="section-39c6304eb1347c5e42e2c312faa76fad" class="flex">
+      <a role="button" class="">
+        相向双指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%80%9D%E8%B7%AF/" class="">
+      思路</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-25bd632a71f1ce8b9c8587551ad805ec" class="toggle"  />
+    <label for="section-25bd632a71f1ce8b9c8587551ad805ec" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      两数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%89%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      三数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9B%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      四数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%89%E6%95%88%E4%B8%89%E8%A7%92%E5%BD%A2%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      有效三角形的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E7%9B%9B%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AE%B9%E5%99%A8/" class="">
+      盛最多的容器</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7cff68568693e11a934104dd6a9a5b11" class="toggle"  />
+    <label for="section-7cff68568693e11a934104dd6a9a5b11" class="flex">
+      <a role="button" class="">
+        滑动窗口（同向双指针）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-46684423e97412e0903c158a1d94f904" class="toggle"  />
+    <label for="section-46684423e97412e0903c158a1d94f904" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%95%BF%E5%BA%A6%E6%9C%80%E5%B0%8F%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      长度最小的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%97%A0%E9%87%8D%E5%A4%8D%E5%AD%97%E7%AC%A6%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E4%B8%B2/" class="">
+      无重复字符的最长子串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B9%98%E7%A7%AF%E5%B0%8F%E4%BA%8E-k-%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      乘积小于 K 的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%9A-k-%E4%B8%AA%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      最多 K 个重复元素的最长子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%B0%86-x-%E5%87%8F%E5%88%B0-0-%E7%9A%84%E6%9C%80%E5%B0%8F%E6%93%8D%E4%BD%9C%E6%95%B0/" class="">
+      将 x 减到 0 的最小操作数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%89%BE%E5%88%B0%E6%9C%80%E9%95%BF%E7%9A%84%E5%8D%8A%E9%87%8D%E5%A4%8D%E5%AD%90%E5%AD%97%E7%AC%A6%E4%B8%B2/" class="">
+      找到最长的半重复子字符串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E8%BF%9E%E7%BB%AD1%E7%9A%84%E4%B8%AA%E6%95%B0-iii/" class="">
+      最大连续1的个数 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%B0%8F%E8%A6%86%E7%9B%96%E5%AD%90%E4%B8%B2/" class="">
+      最小覆盖子串</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="toggle"  />
+    <label for="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="flex">
+      <a role="button" class="">
+        二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8545dd97fc7810f9c1e523b997ba2621" class="toggle"  />
+    <label for="section-8545dd97fc7810f9c1e523b997ba2621" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-d512583c73d2adcde78f4617e9137916" class="toggle"  />
+    <label for="section-d512583c73d2adcde78f4617e9137916" class="flex">
+      <a role="button" class="">
+        二分答案</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/h-%E6%8C%87%E6%95%B0-ii/" class="">
+      H 指数 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E7%A4%BC%E7%9B%92%E7%9A%84%E6%9C%80%E5%A4%A7%E7%94%9C%E8%9C%9C%E5%BA%A6/" class="">
+      礼盒的最大甜蜜度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E6%9C%80%E5%B0%8F%E5%8C%96%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      最小化数组中的最大值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58170321de0a3085860e3f61a7961a70" class="toggle"  />
+    <label for="section-58170321de0a3085860e3f61a7961a70" class="flex">
+      <a role="button" class="">
+        无序数组的二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E5%B3%B0%E5%80%BC/" class="">
+      寻找峰值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%B0%8F%E5%80%BC/" class="">
+      寻找旋转排序数组中的最小值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%90%9C%E7%B4%A2%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84/" class="">
+      搜索旋转排序数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4022ccc4c97df067aededf2f151d55c7" class="toggle"  />
+    <label for="section-4022ccc4c97df067aededf2f151d55c7" class="flex">
+      <a role="button" class="">
+        链表相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ca2c340f1e8f85be2851d59cbe2968af" class="toggle"  />
+    <label for="section-ca2c340f1e8f85be2851d59cbe2968af" class="flex">
+      <a role="button" class="">
+        反转链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e720e505e3b8bf0dcf67564af0f66c46" class="toggle"  />
+    <label for="section-e720e505e3b8bf0dcf67564af0f66c46" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      反转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E7%9B%B8%E5%8A%A0-ii/" class="">
+      两数相加 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8-ii/" class="">
+      反转链表 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/k-%E4%B8%AA%E4%B8%80%E7%BB%84%E7%BF%BB%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      K 个一组翻转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-1fbd5fb984c80296ba8aa709d5af148c" class="toggle"  />
+    <label for="section-1fbd5fb984c80296ba8aa709d5af148c" class="flex">
+      <a role="button" class="">
+        快慢指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7b3d808bbed524a213eb9ba13b022bdc" class="toggle"  />
+    <label for="section-7b3d808bbed524a213eb9ba13b022bdc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%87%8D%E6%8E%92%E9%93%BE%E8%A1%A8/" class="">
+      重排链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9E%E6%96%87%E9%93%BE%E8%A1%A8/" class="">
+      回文链表</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-495d8f706b49ec63ca54e87a2bca785c" class="toggle"  />
+    <label for="section-495d8f706b49ec63ca54e87a2bca785c" class="flex">
+      <a role="button" class="">
+        前后指针 AND 删除链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88%E9%A2%98%E7%9B%AE%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E7%9A%84%E5%80%92%E6%95%B0%E7%AC%AC-n-%E4%B8%AA%E8%8A%82%E7%82%B9/" class="">
+      前后指针（题目：删除链表的倒数第 N 个节点）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E8%8A%82%E7%82%B9/" class="">
+      删除链表中的节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0/" class="">
+      删除排序链表中的重复元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0-ii/" class="">
+      删除排序链表中的重复元素 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E4%BB%8E%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%A7%BB%E9%99%A4%E8%8A%82%E7%82%B9/" class="">
+      从链表中移除节点</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-02de419e11af9e5b56531aec52f5d995" class="toggle"  />
+    <label for="section-02de419e11af9e5b56531aec52f5d995" class="flex">
+      <a role="button" class="">
+        二叉树相关算法（递归）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E9%80%92%E5%BD%92/" class="">
+      递归</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c892f149296fed7225535d4aff843554" class="toggle"  />
+    <label for="section-c892f149296fed7225535d4aff843554" class="flex">
+      <a role="button" class="">
+        普通二叉树</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="toggle"  />
+    <label for="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E6%B7%B1%E5%BA%A6/" class="">
+      二叉树的最大深度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%9B%B8%E5%90%8C%E7%9A%84%E6%A0%91/" class="">
+      相同的树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%AF%B9%E7%A7%B0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      对称二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%B9%B3%E8%A1%A1%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      平衡二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%8F%B3%E8%A7%86%E5%9B%BE/" class="">
+      二叉树的右视图</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%B7%AF%E5%BE%84%E6%80%BB%E5%92%8C/" class="">
+      路径总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%9E%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的垂序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%BF%BB%E8%BD%AC%E7%AD%89%E4%BB%B7%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      翻转等价二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%87%BA%E7%8E%B0%E6%AC%A1%E6%95%B0%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AD%90%E6%A0%91%E5%85%83%E7%B4%A0%E5%92%8C/" class="">
+      出现次数最多的子树元素和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%8A%82%E7%82%B9%E4%B8%8E%E5%85%B6%E7%A5%96%E5%85%88%E4%B9%8B%E9%97%B4%E7%9A%84%E6%9C%80%E5%A4%A7%E5%B7%AE%E5%80%BC/" class="">
+      节点与其祖先之间的最大差值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E5%88%B0%E5%8F%B6%E8%B7%AF%E5%BE%84%E4%B8%8A%E7%9A%84%E4%B8%8D%E8%B6%B3%E8%8A%82%E7%82%B9/" class="">
+      根到叶路径上的不足节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E5%89%8D%E5%BA%8F%E4%B8%8E%E4%B8%AD%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从前序与中序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%B8%AD%E5%BA%8F%E4%B8%8E%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从中序与后序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E6%8D%AE%E5%89%8D%E5%BA%8F%E5%92%8C%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      根据前序和后序遍历构造二叉树</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7f7d57604733c76ae7c772a133e65d87" class="toggle"  />
+    <label for="section-7f7d57604733c76ae7c772a133e65d87" class="flex">
+      <a role="button" class="">
+        二叉搜索树（DFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91/" class="">
+      二叉搜索树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="toggle"  />
+    <label for="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E8%8C%83%E5%9B%B4%E5%92%8C/" class="">
+      二叉搜索树的范围和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%9A%84%E4%BC%97%E6%95%B0/" class="">
+      二叉搜索树中的众数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%AC%AC-k-%E5%B0%8F%E7%9A%84%E5%85%83%E7%B4%A0/" class="">
+      二叉搜索树中第 K 小的元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E5%AD%90%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E9%94%AE%E5%80%BC%E5%92%8C/" class="">
+      二叉搜索子树的最大键值和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="toggle"  />
+    <label for="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="flex">
+      <a role="button" class="">
+        二叉树的最近公共祖先</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88lca/" class="">
+      最近公共祖先（LCA）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0445ad4c3202a3d467d0d55f36fe747c" class="toggle"  />
+    <label for="section-0445ad4c3202a3d467d0d55f36fe747c" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉搜索树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E6%B7%B1%E5%8F%B6%E8%8A%82%E7%82%B9%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      最深叶节点的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E5%88%B0%E5%8F%A6%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E6%AF%8F%E4%B8%80%E6%AD%A5%E7%9A%84%E6%96%B9%E5%90%91/" class="">
+      从二叉树一个节点到另一个节点每一步的方向</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2caa0ce10315b500312f9b254653502f" class="toggle"  />
+    <label for="section-2caa0ce10315b500312f9b254653502f" class="flex">
+      <a role="button" class="">
+        二叉树的层序遍历（BFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E5%B9%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%90%9C%E7%B4%A2bfs/" class="">
+      广度优先搜索（BFS）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0e234b52440f57738100513cbb7d3cff" class="toggle"  />
+    <label for="section-0e234b52440f57738100513cbb7d3cff" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的层序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E6%89%BE%E6%A0%91%E5%B7%A6%E4%B8%8B%E8%A7%92%E7%9A%84%E5%80%BC/" class="">
+      找树左下角的值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86-ii/" class="">
+      二叉树的层序遍历 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%A0%82%E5%85%84%E5%BC%9F%E8%8A%82%E7%82%B9-ii/" class="">
+      二叉树的堂兄弟节点 II</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33dc4bc01086298ece980137b06948ea" class="toggle"  />
+    <label for="section-33dc4bc01086298ece980137b06948ea" class="flex">
+      <a role="button" class="">
+        回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E5%9B%9E%E6%BA%AF%E4%B8%8E-dfs/" class="">
+      回溯与 DFS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-adac7ade3f0612f174212695f818a57a" class="toggle"  />
+    <label for="section-adac7ade3f0612f174212695f818a57a" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ed707be896060952f77fdec3d8eceefa" class="toggle"  />
+    <label for="section-ed707be896060952f77fdec3d8eceefa" class="flex">
+      <a role="button" class="">
+        子集型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%94%B5%E8%AF%9D%E5%8F%B7%E7%A0%81%E7%9A%84%E5%AD%97%E6%AF%8D%E7%BB%84%E5%90%88/" class="">
+      电话号码的字母组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%90%E9%9B%86/" class="">
+      子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2/" class="">
+      分割回文串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%97%E6%AF%8D%E5%A4%A7%E5%B0%8F%E5%86%99%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      字母大小写全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%B1%82%E4%B8%80%E4%B8%AA%E6%95%B4%E6%95%B0%E7%9A%84%E6%83%A9%E7%BD%9A%E6%95%B0/" class="">
+      求一个整数的惩罚数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%B4%AF%E5%8A%A0%E6%95%B0/" class="">
+      累加数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%A4%8D%E5%8E%9F-ip-%E5%9C%B0%E5%9D%80/" class="">
+      复原 IP 地址</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ab12b2734b151edb068c31a566d5f446" class="toggle"  />
+    <label for="section-ab12b2734b151edb068c31a566d5f446" class="flex">
+      <a role="button" class="">
+        组合型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88/" class="">
+      组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-iii/" class="">
+      组合总和 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C/" class="">
+      组合总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%8B%AC%E5%8F%B7%E7%94%9F%E6%88%90/" class="">
+      括号生成</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%A0%E9%99%A4%E6%97%A0%E6%95%88%E7%9A%84%E6%8B%AC%E5%8F%B7/" class="">
+      删除无效的括号</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7dcc6f8123f149f0dac855d495b8af04" class="toggle"  />
+    <label for="section-7dcc6f8123f149f0dac855d495b8af04" class="flex">
+      <a role="button" class="">
+        排列型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/n-%E7%9A%87%E5%90%8E/" class="">
+      N 皇后</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9e4293e29b763695de1a8e6980cf3e7b" class="toggle"  />
+    <label for="section-9e4293e29b763695de1a8e6980cf3e7b" class="flex">
+      <a role="button" class="">
+        动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BB%8E%E5%9B%9E%E6%BA%AF%E5%88%B0%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/" class="">
+      从回溯到动态规划</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/" class="">
+      0-1 背包 AND 完全背包</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB/" class="">
+      最长公共子序列 AND 编辑距离</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis/" class="">
+      最长递增子序列 LIS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/" class="">
+      状态机 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%8C%BA%E9%97%B4-dp/" class="">
+      区间 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp---%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/" class="">
+      树形 DP - 树的直径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/" class="">
+      树形 DP-树的最大独立集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%9C%80%E5%B0%8F%E6%94%AF%E9%85%8D%E9%9B%86/" class="">
+      树形 DP-最小支配集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-01fa7daab18a844ddd2876f22acaca64" class="toggle"  />
+    <label for="section-01fa7daab18a844ddd2876f22acaca64" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e8062004230dad0a4a28d2345ff09279" class="toggle"  />
+    <label for="section-e8062004230dad0a4a28d2345ff09279" class="flex">
+      <a role="button" class="">
+        入门动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BD%BF%E7%94%A8%E6%9C%80%E5%B0%8F%E8%8A%B1%E8%B4%B9%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      使用最小花费爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-/" class="">
+      组合总和 Ⅳ</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%9F%E8%AE%A1%E6%9E%84%E9%80%A0%E5%A5%BD%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E6%96%B9%E6%A1%88%E6%95%B0/" class="">
+      统计构造好字符串的方案数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%88%A0%E9%99%A4%E5%B9%B6%E8%8E%B7%E5%BE%97%E7%82%B9%E6%95%B0%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      删除并获得点数（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%89%93%E5%AE%B6%E5%8A%AB%E8%88%8D-ii/" class="">
+      打家劫舍 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8F%A0%E5%AE%9D%E7%9A%84%E6%9C%80%E9%AB%98%E4%BB%B7%E5%80%BC/" class="">
+      珠宝的最高价值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-dc70cd90739dd13d12cbdae6edb099bb" class="toggle"  />
+    <label for="section-dc70cd90739dd13d12cbdae6edb099bb" class="flex">
+      <a role="button" class="">
+        0-1 背包 AND 完全背包</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E9%9B%B6%E9%92%B1%E5%85%91%E6%8D%A2/" class="">
+      零钱兑换</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%92%8C%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%80%BC%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E9%95%BF%E5%BA%A6/" class="">
+      和为目标值的最长子序列的长度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%88%86%E5%89%B2%E7%AD%89%E5%92%8C%E5%AD%90%E9%9B%86/" class="">
+      分割等和子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%AE%8C%E5%85%A8%E5%B9%B3%E6%96%B9%E6%95%B0/" class="">
+      完全平方数</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="toggle"  />
+    <label for="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="flex">
+      <a role="button" class="">
+        最长公共子序列 AND 编辑距离类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E5%88%A0%E9%99%A4%E6%93%8D%E4%BD%9C/" class="">
+      两个字符串的删除操作</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BA%A4%E9%94%99%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8D%E8%A6%81/" class="">
+      交错字符串（重要）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E6%9C%80%E5%A4%A7%E7%82%B9%E7%A7%AF/" class="">
+      两个子序列的最大点积</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E7%9F%AD%E5%85%AC%E5%85%B1%E8%B6%85%E5%BA%8F%E5%88%97%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      最短公共超序列（值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ce46403e5fa0345d842e661b93f14812" class="toggle"  />
+    <label for="section-ce46403e5fa0345d842e661b93f14812" class="flex">
+      <a role="button" class="">
+        最长递增子序列 LIS 类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%BE%97%E5%88%B0%E5%B1%B1%E5%BD%A2%E6%95%B0%E7%BB%84%E7%9A%84%E6%9C%80%E5%B0%91%E5%88%A0%E9%99%A4%E6%AC%A1%E6%95%B0%E9%87%8D%E8%A6%81/" class="">
+      得到山形数组的最少删除次数(重要)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%89%BE%E5%87%BA%E5%88%B0%E6%AF%8F%E4%B8%AA%E4%BD%8D%E7%BD%AE%E4%B8%BA%E6%AD%A2%E6%9C%80%E9%95%BF%E7%9A%84%E6%9C%89%E6%95%88%E9%9A%9C%E7%A2%8D%E8%B5%9B%E8%B7%91%E8%B7%AF%E7%BA%BF/" class="">
+      找出到每个位置为止最长的有效障碍赛跑路线</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      最长递增子序列的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%97%A0%E7%9F%9B%E7%9B%BE%E7%9A%84%E6%9C%80%E4%BD%B3%E7%90%83%E9%98%9F/" class="">
+      无矛盾的最佳球队</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BF%84%E7%BD%97%E6%96%AF%E5%A5%97%E5%A8%83%E4%BF%A1%E5%B0%81%E9%97%AE%E9%A2%98%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      俄罗斯套娃信封问题（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BD%BF%E6%95%B0%E7%BB%84%E4%B8%A5%E6%A0%BC%E9%80%92%E5%A2%9E/" class="">
+      使数组严格递增</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-fccad940121bb43b0e06d0db503f6246" class="toggle"  />
+    <label for="section-fccad940121bb43b0e06d0db503f6246" class="flex">
+      <a role="button" class="">
+        状态机 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E5%86%B7%E5%86%BB%E6%9C%9F/" class="">
+      买卖股票的最佳时机含冷冻期</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA-iv/" class="">
+      买卖股票的最佳时机 IV</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA/" class="">
+      买卖股票的最佳时机</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E6%89%8B%E7%BB%AD%E8%B4%B9/" class="">
+      买卖股票的最佳时机含手续费</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E8%AE%BF%E9%97%AE%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E4%BD%8D%E7%BD%AE%E4%BD%BF%E5%88%86%E6%95%B0%E6%9C%80%E5%A4%A7/" class="">
+      访问数组中的位置使分数最大</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E6%9C%80%E5%A4%A7%E5%AD%90%E5%BA%8F%E5%88%97%E4%BA%A4%E6%9B%BF%E5%92%8C/" class="">
+      最大子序列交替和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-70d3ee54f6e4356aa71562246a07aaac" class="toggle"  />
+    <label for="section-70d3ee54f6e4356aa71562246a07aaac" class="flex">
+      <a role="button" class="">
+        区间 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%A4%9A%E8%BE%B9%E5%BD%A2%E4%B8%89%E8%A7%92%E5%89%96%E5%88%86%E7%9A%84%E6%9C%80%E4%BD%8E%E5%BE%97%E5%88%86/" class="">
+      多边形三角剖分的最低得分</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%8C%9C%E6%95%B0%E5%AD%97%E5%A4%A7%E5%B0%8F-ii/" class="">
+      猜数字大小 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2-ii/" class="">
+      分割回文串 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%9B%B8%E5%90%8C%E5%88%86%E6%95%B0%E7%9A%84%E6%9C%80%E5%A4%A7%E6%93%8D%E4%BD%9C%E6%95%B0%E7%9B%AE-ii/" class="">
+      相同分数的最大操作数目 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E8%AE%A9%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%88%90%E4%B8%BA%E5%9B%9E%E6%96%87%E4%B8%B2%E7%9A%84%E6%9C%80%E5%B0%91%E6%8F%92%E5%85%A5%E6%AC%A1%E6%95%B0/" class="">
+      让字符串成为回文串的最少插入次数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%90%88%E5%B9%B6%E7%9F%B3%E5%A4%B4%E7%9A%84%E6%9C%80%E4%BD%8E%E6%88%90%E6%9C%AC%E9%9A%BE%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      合并石头的最低成本（难，值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ec658d2e1ef9275f5d837f463cdb077" class="toggle"  />
+    <label for="section-9ec658d2e1ef9275f5d837f463cdb077" class="flex">
+      <a role="button" class="">
+        树形 DP- 树的直径</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E8%B7%AF%E5%BE%84%E5%92%8C/" class="">
+      二叉树中的最大路径和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E7%9B%B8%E9%82%BB%E5%AD%97%E7%AC%A6%E4%B8%8D%E5%90%8C%E7%9A%84%E6%9C%80%E9%95%BF%E8%B7%AF%E5%BE%84/" class="">
+      相邻字符不同的最长路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E6%9C%80%E9%95%BF%E5%90%8C%E5%80%BC%E8%B7%AF%E5%BE%84/" class="">
+      最长同值路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E5%90%88%E5%B9%B6%E4%B8%A4%E6%A3%B5%E6%A0%91%E5%90%8E%E7%9A%84%E6%9C%80%E5%B0%8F%E7%9B%B4%E5%BE%84/" class="">
+      合并两棵树后的最小直径</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8f0d35664b606755b1e7f4419a8dd662" class="toggle"  />
+    <label for="section-8f0d35664b606755b1e7f4419a8dd662" class="flex">
+      <a role="button" class="">
+        树形 DP-树的最大独立集</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/t-%E7%A7%92%E5%90%8E%E9%9D%92%E8%9B%99%E7%9A%84%E4%BD%8D%E7%BD%AE/" class="">
+      T 秒后青蛙的位置</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2457772d3a289da076b5a9afdafedcac" class="toggle"  />
+    <label for="section-2457772d3a289da076b5a9afdafedcac" class="flex">
+      <a role="button" class="">
+        单调栈</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-bb469a85d2a25597d7835e970b2b7ebc" class="toggle"  />
+    <label for="section-bb469a85d2a25597d7835e970b2b7ebc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9F%B1%E7%8A%B6%E5%9B%BE%E4%B8%AD%E6%9C%80%E5%A4%A7%E7%9A%84%E7%9F%A9%E5%BD%A2/" class="">
+      柱状图中最大的矩形</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E7%9F%A9%E5%BD%A2/" class="">
+      最大矩形</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-67968def31920fdf8c13945b55dc3f23" class="toggle"  />
+    <label for="section-67968def31920fdf8c13945b55dc3f23" class="flex">
+      <a role="button" class="">
+        单调队列</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c81c8a7f2049c5a5ec3c624ccff27970" class="toggle"  />
+    <label for="section-c81c8a7f2049c5a5ec3c624ccff27970" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E7%BB%9D%E5%AF%B9%E5%B7%AE%E4%B8%8D%E8%B6%85%E8%BF%87%E9%99%90%E5%88%B6%E7%9A%84%E6%9C%80%E9%95%BF%E8%BF%9E%E7%BB%AD%E5%AD%90%E6%95%B0%E7%BB%84%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      绝对差不超过限制的最长连续子数组（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E6%BB%A1%E8%B6%B3%E4%B8%8D%E7%AD%89%E5%BC%8F%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      满足不等式的最大值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E5%92%8C%E8%87%B3%E5%B0%91%E4%B8%BA-k-%E7%9A%84%E6%9C%80%E7%9F%AD%E5%AD%90%E6%95%B0%E7%BB%84%E9%87%8D%E8%A6%81/" class="">
+      和至少为 K 的最短子数组（重要）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-11be611fe899b046c5d5616ecb8063f7" class="toggle"  />
+    <label for="section-11be611fe899b046c5d5616ecb8063f7" class="flex">
+      <a role="button" class="">
+        图论相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="toggle"  />
+    <label for="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="flex">
+      <a role="button" class="">
+        数据结构</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b-%E6%A0%91/" class="">
+      B 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b&#43;-%E6%A0%91/" class="">
+      B&#43; 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/lru-%E9%93%BE%E8%A1%A8/" class="">
+      LRU 链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B9%B6%E6%9F%A5%E9%9B%86/" class="">
+      并查集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33c92e072ed787a6b8d68b4cb71fa090" class="toggle"  />
+    <label for="section-33c92e072ed787a6b8d68b4cb71fa090" class="flex">
+      <a role="button" class="">
+        差分数组</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="toggle"  />
+    <label for="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E9%A2%98%E5%8D%95/%E6%8B%BC%E8%BD%A6/" class="">
+      拼车</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="toggle" checked />
+    <label for="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="flex">
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/" class="">
+        思维导图</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/" class="active">
+      DRM（Direct Redering Manager）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/" class="">
+      ELF（Executable and Linking Format）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/io-%E5%A4%9A%E8%B7%AF%E5%A4%8D%E7%94%A8/" class="">
+      IO 多路复用</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ipc/" class="">
+      IPC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/jvm/" class="">
+      JVM</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/kafka/" class="">
+      Kafka</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/linux-namespace/" class="">
+      Linux Namespace</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/mysql/" class="">
+      MySQL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ooda%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%88%86%E6%9E%90/" class="">
+      OODA面向对象程序设计与分析</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/rust-macro/" class="">
+      RUST Macro</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/redis/" class="">
+      Redis</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/unix-%E6%97%B6%E9%97%B4/" class="">
+      UNIX 时间</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/cgroupv2/" class="">
+      cgroupV2</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/" class="">
+      信号</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E6%81%AF%E7%9A%84%E8%A1%A8%E7%A4%BA%E5%92%8C%E5%A4%84%E7%90%86/" class="">
+      信息的表示和处理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B/" class="">
+      守护进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F/" class="">
+      操作系统</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/" class="">
+      数据结构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%96%87%E4%BB%B6-io/" class="">
+      文件 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%8E%B0%E4%BB%A3%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B/" class="">
+      现代软件工程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%A8%8B%E5%BA%8F%E7%9A%84%E6%9C%BA%E5%99%A8%E7%BA%A7%E8%A1%A8%E7%A4%BA/" class="">
+      程序的机器级表示</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/" class="">
+      线程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%99%9A%E6%8B%9F%E5%86%85%E5%AD%98vm/" class="">
+      虚拟内存（VM）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86/" class="">
+      计算机组成原理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C-%E8%80%83%E7%A0%94/" class="">
+      计算机网络-考研</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C/" class="">
+      计算机网络</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%BE%E8%AE%A1%E6%A8%A1%E5%BC%8F/" class="">
+      设计模式</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%BF%9B%E7%A8%8B/" class="">
+      进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%93%BE%E6%8E%A5/" class="">
+      链接</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%AB%98%E7%BA%A7-io/" class="">
+      高级 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>DRM（Direct Redering Manager）</h3>
+
+  <label for="toc-control">
+    
+  </label>
+</div>
+
+
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><pre tabindex="0"><code class="language-markmap" data-lang="markmap">---
+markmap:
+  initialExpandLevel: 2
+  spacingVertical: 30
+  spacingHorizontal: 180
+---
+
+# DRM（Direct Redering Manager）
+- 简介
+  - linux 主流的图形显示框架
+  - 可以同一管理 GPU 和 Display 驱动，方便管理和维护
+  - 从模块上划分，可以划分为 3 个部分
+    - libdrm
+      - 对底层接口进行封装，向上层提供通用的 API 接口
+      - 主要是对各种 ioctl 接口进行封装
+    - KMS（Kernel Mode Setting）
+      - 功能
+        - 更新画面
+          - 显示 buffer 的切换
+          - 多图层的合成方式
+          - 每个图层的显示位置
+        - 设置显示参数
+          - 分辨率
+          - 刷新率
+          - 电源状态（休眠唤醒）
+          - 等
+      - 基本元素
+        - CRTC（Cathode Ray Tube Controller）
+          - 阴极射线显像管控制器
+            - 电子枪打出的电子撞击到屏幕上的荧光物质使其发光。只要控制电子枪从左到右扫完一行(也就是扫描一行)，然后 从上到下扫描完所有行，这样一帧图像就显示出来了。也就是说，显示一帧图像电子枪是按照 ‘Z’形在运动，当扫描速度很快的时候看起来就是一幅完成的画面了
+          - 对显示 buffer 进行扫描，并产生时序信号的硬件模块
+            - 水平同步信号（Horizontal Sync, HSync）
+              - 每一行像素数据传输完毕后，HSync 信号会触发一次，告知显示器回到该行的起始位置，准备绘制下一行
+              - HSync 信号确保图像在每行的显示开始和结束的时间点正确
+            - 垂直同步信号（Vertical Sync, VSync）
+              - VSync 信号在每一帧图像绘制完成后触发一次，告诉显示器开始绘制下一帧图像
+              - VSync 信号决定帧刷新率（帧率），即每秒钟显示器更新屏幕的次数
+            - 前沿间隔（Front Porch）
+              - 水平或垂直同步信号之前的一段间隔，提供一些缓冲时间，确保扫描光束（在 CRT 中）有足够时间返回屏幕的起始位置
+            - 后沿间隔（Back Porch）
+              - 水平或垂直同步信号之后的一段间隔，确保显示设备有时间准备下一行或下一帧的显示
+          - 在现代 Linux 系统中，CRTC 不仅用于 CRT 显示器的控制，它也被用来驱动各种类型的显示设备，包括 LCD 和 OLED 屏幕
+        - ENCODER
+          - 负责将 CRTC 输出的 timing 时序转换成外部设备所需要的信号的模块，如 HDMI 转换器或DSI Controller
+        - CONNECTOR
+          - 连接物理显示设备的连接器，如HDMI、DisplayPort、DSI总线，通常和Encoder驱动绑定在一起
+        - PLANE
+          - 硬件图层，有的Display硬件支持多层合成显示，但所有的Display Controller至少要有1个plane
+        - FB
+          - Framebuffer，单个图层的显示内容，唯一一个和硬件无关的基本元素
+        - VBLANK
+          - 软件和硬件的同步机制，RGB时序中的垂直消影区，软件通常使用硬件VSYNC来实现
+        - property
+          - 任何你想设置的参数，都可以做成property，是DRM驱动中最灵活、最方便的Mode setting机制
+    - GEM（Graphic Execution Manager）
+      - 功能
+        - 主要负责显示 buffer 的分配和释放
+        - GPU 唯一用到 DRM 的地方
+      - 基本元素
+        - DUMB
+          - 只支持连续物理内存，基于kernel中通用CMA API实现，多用于小分辨率简单场景
+        - PRIME
+          - 连续、非连续物理内存都支持，基于DMA-BUF机制，可以实现buffer共享，多用于大内存复杂场景
+        - fence
+          - buffer同步机制，基于内核dma_fence机制实现，用于防止显示内容出现异步问题
+    - ![5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png](images/5cf8cc7b8e78f768ec30128372550a2fa77293092574f2a968dd8fefb22ffa4c.png)
+- 使用 DRM 驱动
+  - 编译参数：gcc &amp;lt;source-code&amp;gt; -I/usr/include/libdrm -ldrm
+  - single/double buffer
+    - 伪代码 ![伪代码](images/2fe16c9fcd9832509faabbc8a5b5aa999a40ba9dca655d02b76cbf4e78de4e0c.png)
+    - 实际代码 ![实际代码](images/e65163c09ff3151947e7881be1a72b4962750277a78f4422faa9bd16e32e602e.png)
+      &gt; #define _GNU_SOURCE
+      &gt; #include &lt;errno.h&gt;
+      &gt; #include &lt;fcntl.h&gt;
+      &gt; #include &lt;stdbool.h&gt;
+      &gt; #include &lt;stdint.h&gt;
+      &gt; #include &lt;stdio.h&gt;
+      &gt; #include &lt;stdlib.h&gt;
+      &gt; #include &lt;string.h&gt;
+      &gt; #include &lt;sys/mman.h&gt;
+      &gt; #include &lt;time.h&gt;
+      &gt; #include &lt;unistd.h&gt;
+      &gt; #include &lt;xf86drm.h&gt;
+      &gt; #include &lt;xf86drmMode.h&gt;
+      &gt; struct buffer_object {
+      &gt; 	uint32_t width;
+      &gt; 	uint32_t height;
+      &gt; 	uint32_t pitch;
+      &gt; 	uint32_t handle;
+      &gt; 	uint32_t size;
+      &gt; 	uint8_t *vaddr;
+      &gt; 	uint32_t fb_id;
+      &gt; };
+      &gt; struct buffer_object buf;
+      &gt; static int modeset_create_fb(int fd, struct buffer_object *bo)
+      &gt; {
+      &gt; 	struct drm_mode_create_dumb create = {};
+      &gt;  	struct drm_mode_map_dumb map = {};
+      &gt; 	/* create a dumb-buffer, the pixel format is XRGB888 */
+      &gt; 	create.width = bo-&gt;width;
+      &gt; 	create.height = bo-&gt;height;
+      &gt; 	create.bpp = 32;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create);
+      &gt; 	/* bind the dumb-buffer to an FB object */
+      &gt; 	bo-&gt;pitch = create.pitch;
+      &gt; 	bo-&gt;size = create.size;
+      &gt; 	bo-&gt;handle = create.handle;
+      &gt; 	drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch,
+      &gt; 			   bo-&gt;handle, &amp;bo-&gt;fb_id);
+      &gt; 	/* map the dumb-buffer to userspace */
+      &gt; 	map.handle = create.handle;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map);
+      &gt; 	bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE,
+      &gt; 			MAP_SHARED, fd, map.offset);
+      &gt; 	/* initialize the dumb-buffer with white-color */
+      &gt; 	memset(bo-&gt;vaddr, 0xff, bo-&gt;size);
+      &gt; 	return 0;
+      &gt; }
+      &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo)
+      &gt; {
+      &gt; 	struct drm_mode_destroy_dumb destroy = {};
+      &gt; 	drmModeRmFB(fd, bo-&gt;fb_id);
+      &gt; 	munmap(bo-&gt;vaddr, bo-&gt;size);
+      &gt; 	destroy.handle = bo-&gt;handle;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy);
+      &gt; }
+      &gt; int main(int argc, char **argv)
+      &gt; {
+      &gt; 	int fd;
+      &gt; 	drmModeConnector *conn;
+      &gt; 	drmModeRes *res;
+      &gt; 	uint32_t conn_id;
+      &gt; 	uint32_t crtc_id;
+      &gt; 	fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC);
+      &gt; 	res = drmModeGetResources(fd);
+      &gt; 	crtc_id = res-&gt;crtcs[0];
+      &gt; 	conn_id = res-&gt;connectors[0];
+      &gt; 	conn = drmModeGetConnector(fd, conn_id);
+      &gt; 	buf.width = conn-&gt;modes[0].hdisplay;
+      &gt; 	buf.height = conn-&gt;modes[0].vdisplay;
+      &gt; 	modeset_create_fb(fd, &amp;buf);
+      &gt; 	drmModeSetCrtc(fd, crtc_id, buf.fb_id,
+      &gt; 			0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]);
+      &gt; 	getchar();
+      &gt; 	modeset_destroy_fb(fd, &amp;buf);
+      &gt; 	drmModeFreeConnector(conn);
+      &gt; 	drmModeFreeResources(res);
+      &gt; 	close(fd);
+      &gt; 	return 0;
+      &gt; }
+    - 其中 drmModeSetCrtc 是一个关键的函数,需要 crtc_id、connector_id、fb_id、drm_mode 这几个参数
+      - 为了获取 crtc_id 和 connector_id，需要调用 drmModeGetResources()
+      - 为了获取 fb_id，需要调用 drmModeAddFB()
+      - 为了获取 drm_mode，需要调用 drmModeGetConnector
+    - 单个 buffer 的缺点是如果修改画面内容，只能对 mmap 后的 buffer 进行修改，这会导致用户能明显地在屏幕上看到软件修改 buffer 的过程
+      - 可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个 ![可以使用多个 buffer 来解决这个问题，即在修改一个 buffer 的时候显示另一个 buffer 的内容，修改完成之后再换为另一个](images/ad1f0822995bf28e2f6ad3f2a401aaac442391fe9bd8ea9859a507b78ab42f17.png)
+  - page-flip
+    - drmModePageFlip 和 drmModeSetCrtc 一样，用于更新显示内容
+      - drmModePageFlip 只会等到 VSYNC 事件到来之后才会真正更新 framebuffer。而 drmModeSetCrtc 会立即执行 framebuffer 切换
+      - [drmModeSetCrtc 对于某些硬件可能会造成撕裂（tear effect） 问题，而 drmModePageFlip 不会造成这种问题](https://blog.csdn.net/hexiaolong2009/article/details/79319512)
+    - 伪代码 ![伪代码](images/860347a147c7dede881404c08a5eba8a04f02c9afa8920ff295f490c5756fe4a.png)
+      - drmHandleEvent()函数，该函数内部以阻塞的形式等待底层驱动返回相应的vblank事件，以确保和VSYNC同步。需要注意的是，drmModePageFlip()不允许在1个VSYNC周期内被调用多次，否则只有第一次调用有效，后面几次调用都会返回-EBUSY错误（-16
+    - 实际代码 ![实际代码](images/c9b214cad62bec4663d6a32ab90675b9b6a25197edf58397bf83be842072d9f5.png)
+      &gt; #define _GNU_SOURCE
+      &gt; #include &lt;errno.h&gt;
+      &gt; #include &lt;fcntl.h&gt;
+      &gt; #include &lt;stdbool.h&gt;
+      &gt; #include &lt;stdint.h&gt;
+      &gt; #include &lt;stdio.h&gt;
+      &gt; #include &lt;stdlib.h&gt;
+      &gt; #include &lt;string.h&gt;
+      &gt; #include &lt;sys/mman.h&gt;
+      &gt; #include &lt;time.h&gt;
+      &gt; #include &lt;unistd.h&gt;
+      &gt; #include &lt;signal.h&gt;
+      &gt; #include &lt;xf86drm.h&gt;
+      &gt; #include &lt;xf86drmMode.h&gt;
+      &gt; struct buffer_object {
+      &gt; 	uint32_t width;
+      &gt; 	uint32_t height;
+      &gt; 	uint32_t pitch;
+      &gt; 	uint32_t handle;
+      &gt; 	uint32_t size;
+      &gt; 	uint32_t *vaddr;
+      &gt; 	uint32_t fb_id;
+      &gt; };
+      &gt; struct buffer_object buf[2];
+      &gt; static int terminate;
+      &gt; static int modeset_create_fb(int fd, struct buffer_object *bo, uint32_t color)
+      &gt; {
+      &gt; 	struct drm_mode_create_dumb create = {};
+      &gt;  	struct drm_mode_map_dumb map = {};
+      &gt; 	uint32_t i;
+      &gt; 	create.width = bo-&gt;width;
+      &gt; 	create.height = bo-&gt;height;
+      &gt; 	create.bpp = 32;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create);
+      &gt; 	bo-&gt;pitch = create.pitch;
+      &gt; 	bo-&gt;size = create.size;
+      &gt; 	bo-&gt;handle = create.handle;
+      &gt; 	drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch,
+      &gt; 			   bo-&gt;handle, &amp;bo-&gt;fb_id);
+      &gt; 	map.handle = create.handle;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map);
+      &gt; 	bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE,
+      &gt; 			MAP_SHARED, fd, map.offset);
+      &gt; 	for (i = 0; i &lt; (bo-&gt;size / 4); i++)
+      &gt; 		bo-&gt;vaddr[i] = color;
+      &gt; 	return 0;
+      &gt; }
+      &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo)
+      &gt; {
+      &gt; 	struct drm_mode_destroy_dumb destroy = {};
+      &gt; 	drmModeRmFB(fd, bo-&gt;fb_id);
+      &gt; 	munmap(bo-&gt;vaddr, bo-&gt;size);
+      &gt; 	destroy.handle = bo-&gt;handle;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy);
+      &gt; }
+      &gt; static void modeset_page_flip_handler(int fd, uint32_t frame,
+      &gt; 				    uint32_t sec, uint32_t usec,
+      &gt; 				    void *data)
+      &gt; {
+      &gt; 	static int i = 0;
+      &gt; 	uint32_t crtc_id = *(uint32_t *)data;
+      &gt; 	i ^= 1;
+      &gt; 	drmModePageFlip(fd, crtc_id, buf[i].fb_id,
+      &gt; 			DRM_MODE_PAGE_FLIP_EVENT, data);
+      &gt; 	usleep(500000);
+      &gt; }
+      &gt; static void sigint_handler(int arg)
+      &gt; {
+      &gt; 	terminate = 1;
+      &gt; }
+      &gt; int main(int argc, char **argv)
+      &gt; {
+      &gt; 	int fd;
+      &gt; 	drmEventContext ev = {};
+      &gt; 	drmModeConnector *conn;
+      &gt; 	drmModeRes *res;
+      &gt; 	uint32_t conn_id;
+      &gt; 	uint32_t crtc_id;
+      &gt; 	/* register CTRL+C terminate interrupt */
+      &gt; 	signal(SIGINT, sigint_handler);
+      &gt; 	ev.version = DRM_EVENT_CONTEXT_VERSION;
+      &gt; 	ev.page_flip_handler = modeset_page_flip_handler;
+      &gt; 	fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC);
+      &gt; 	res = drmModeGetResources(fd);
+      &gt; 	crtc_id = res-&gt;crtcs[0];
+      &gt; 	conn_id = res-&gt;connectors[0];
+      &gt; 	conn = drmModeGetConnector(fd, conn_id);
+      &gt; 	buf[0].width = conn-&gt;modes[0].hdisplay;
+      &gt; 	buf[0].height = conn-&gt;modes[0].vdisplay;
+      &gt; 	buf[1].width = conn-&gt;modes[0].hdisplay;
+      &gt; 	buf[1].height = conn-&gt;modes[0].vdisplay;
+      &gt; 	modeset_create_fb(fd, &amp;buf[0], 0xff0000);
+      &gt; 	modeset_create_fb(fd, &amp;buf[1], 0x0000ff);
+      &gt; 	drmModeSetCrtc(fd, crtc_id, buf[0].fb_id,
+      &gt; 			0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]);
+      &gt; 	drmModePageFlip(fd, crtc_id, buf[0].fb_id,
+      &gt; 			DRM_MODE_PAGE_FLIP_EVENT, &amp;crtc_id);
+      &gt; 	while (!terminate) {
+      &gt; 		drmHandleEvent(fd, &amp;ev);
+      &gt; 	}
+      &gt; 	modeset_destroy_fb(fd, &amp;buf[1]);
+      &gt; 	modeset_destroy_fb(fd, &amp;buf[0]);
+      &gt; 	drmModeFreeConnector(conn);
+      &gt; 	drmModeFreeResources(res);
+      &gt; 	close(fd);
+      &gt; 	return 0;
+      &gt; }
+  - plane
+    - Plane 是连接 FB 和 CRTC 的纽带，是内存的搬运工
+    - 伪代码 ![伪代码](images/f71950016241683f0d3d5987baeb8dee4e1cf0879435c03241bfaeb413ee2046.png)
+      - ![632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png](images/632015b766ed5934d5bc3ae876811327a45a7bcb58a6b80cd1f5db14d4fbb15e.png)
+      - 当 SRC 与 CRTC 的 X/Y 不相等时，则实现了平移的效果；
+      - 当 SRC 与 CRTC 的 W/H 不相等时，则实现了缩放的效果；
+      - 当 SRC 与 FrameBuffer 的 W/H 不相等时，则实现了裁剪的效果；
+      - 设置 DRM_CLIENT_CAP_UNIVERSAL_PLANES 的目的
+        - 如果不设置，drmModeGetPlaneResources()就只会返回 Overlay Plane，其他Plane都不会返回。而如果设置了，DRM驱动则会返回所有支持的Plane资源，包括cursor、overlay和primary
+      - drmModeSetPlane 函数调用之前，必须先通过drmModeSetCrtc()初始化整个显示链路，否则Plane设置将无效
+    - 实际代码 ![实际代码](images/85cc7d9bceb59e6db99babeb611f17fb2d32dfff2d05d5034998ad05d8854f46.png)
+      &gt; #define _GNU_SOURCE
+      &gt; #include &lt;errno.h&gt;
+      &gt; #include &lt;fcntl.h&gt;
+      &gt; #include &lt;stdbool.h&gt;
+      &gt; #include &lt;stdint.h&gt;
+      &gt; #include &lt;stdio.h&gt;
+      &gt; #include &lt;stdlib.h&gt;
+      &gt; #include &lt;string.h&gt;
+      &gt; #include &lt;sys/mman.h&gt;
+      &gt; #include &lt;time.h&gt;
+      &gt; #include &lt;unistd.h&gt;
+      &gt; #include &lt;xf86drm.h&gt;
+      &gt; #include &lt;xf86drmMode.h&gt;
+      &gt; struct buffer_object {
+      &gt; 	uint32_t width;
+      &gt; 	uint32_t height;
+      &gt; 	uint32_t pitch;
+      &gt; 	uint32_t handle;
+      &gt; 	uint32_t size;
+      &gt; 	uint8_t *vaddr;
+      &gt; 	uint32_t fb_id;
+      &gt; };
+      &gt; struct buffer_object buf;
+      &gt; static int modeset_create_fb(int fd, struct buffer_object *bo)
+      &gt; {
+      &gt; 	struct drm_mode_create_dumb create = {};
+      &gt;  	struct drm_mode_map_dumb map = {};
+      &gt; 	create.width = bo-&gt;width;
+      &gt; 	create.height = bo-&gt;height;
+      &gt; 	create.bpp = 32;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create);
+      &gt; 	bo-&gt;pitch = create.pitch;
+      &gt; 	bo-&gt;size = create.size;
+      &gt; 	bo-&gt;handle = create.handle;
+      &gt; 	drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch,
+      &gt; 			   bo-&gt;handle, &amp;bo-&gt;fb_id);
+      &gt; 	map.handle = create.handle;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map);
+      &gt; 	bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE,
+      &gt; 			MAP_SHARED, fd, map.offset);
+      &gt; 	memset(bo-&gt;vaddr, 0xff, bo-&gt;size);
+      &gt; 	return 0;
+      &gt; }
+      &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo)
+      &gt; {
+      &gt; 	struct drm_mode_destroy_dumb destroy = {};
+      &gt; 	drmModeRmFB(fd, bo-&gt;fb_id);
+      &gt; 	munmap(bo-&gt;vaddr, bo-&gt;size);
+      &gt; 	destroy.handle = bo-&gt;handle;
+      &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy);
+      &gt; }
+      &gt; int main(int argc, char **argv)
+      &gt; {
+      &gt; 	int fd;
+      &gt; 	drmModeConnector *conn;
+      &gt; 	drmModeRes *res;
+      &gt; 	drmModePlaneRes *plane_res;
+      &gt; 	uint32_t conn_id;
+      &gt; 	uint32_t crtc_id;
+      &gt; 	uint32_t plane_id;
+      &gt; 	fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC);
+      &gt; 	res = drmModeGetResources(fd);
+      &gt; 	crtc_id = res-&gt;crtcs[0];
+      &gt; 	conn_id = res-&gt;connectors[0];
+      &gt; 	drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+      &gt; 	plane_res = drmModeGetPlaneResources(fd);
+      &gt; 	plane_id = plane_res-&gt;planes[0];
+      &gt; 	conn = drmModeGetConnector(fd, conn_id);
+      &gt; 	buf.width = conn-&gt;modes[0].hdisplay;
+      &gt; 	buf.height = conn-&gt;modes[0].vdisplay;
+      &gt; 	modeset_create_fb(fd, &amp;buf);
+      &gt; 	drmModeSetCrtc(fd, crtc_id, buf.fb_id,
+      &gt; 			0, 0, &amp;conn_id, 1, &amp;conn-&gt;modes[0]);
+      &gt; 	getchar();
+      &gt; 	/* crop the rect from framebuffer(100, 150) to crtc(50, 50) */
+      &gt; 	drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0,
+      &gt; 			50, 50, 320, 320,
+      &gt; 			100 &lt;&lt; 16, 150 &lt;&lt; 16, 320 &lt;&lt; 16, 320 &lt;&lt; 16);
+      &gt; 	getchar();
+      &gt; 	modeset_destroy_fb(fd, &amp;buf);
+      &gt; 	drmModeFreeConnector(conn);
+      &gt; 	drmModeFreePlaneResources(plane_res);
+      &gt; 	drmModeFreeResources(res);
+      &gt; 	close(fd);
+      &gt; 	return 0;
+      &gt; }
+    - 一个高级的 plane 所具有的功能 ![一个高级的 plane 所具有的功能](images/8564d8fdf6326783681e6da752bd9d7ef264da2a8a66f1f7600a5bccc152fc21.png)
+      - 这些功能都由硬件直接完成，而非软件实现
+    - 在 drm 框架中，plane 分为 3 中类型
+      - cursor
+        - 光标图层，一般用于PC系统，用于显示鼠标
+      - overlay
+        - 叠加图层，通常用于YUV格式的视频图层
+      - primary
+        - 主要图层，通常用于仅支持RGB格式的简单图层
+  - [Property](https://www.kernel.org/doc/html/latest/gpu/drm-kms.html#kms-properties)
+    - 由 3 部分组成
+      - name
+      - id
+        - property 在 DRM 框架中全局唯一的标识符
+      - value
+    - 作用
+      - 减少上层应用接口的维护工作量
+        - 当开发者有新的功能需要添加时，无需增加新的函数名和IOCTL，只需在底层驱动中新增一个property，然后在自己的应用程序中获取/操作该property的值即可
+      - 增强了参数设置的灵活性
+        - 一次IOCTL可以同时设置多个property，减少了user space与kernel space切换的次数，同时最大限度的满足了不同硬件对于参数设置的要求，提高了软件效率
+    - property type
+      - enum
+      - bitmask
+      - range
+      - signed range
+      - object
+        - 值用 drm_mode_object ID来表示
+        - 目前的DRM架构中仅用到 2 个Object Property，它们分别是 &#34;FB_ID&#34; 和 &#34;CRTC_ID&#34; ，它们的 property 值分别表示framebuffer object ID 和 crtc object ID
+      - blob
+        - 值用 blob object ID 来表示
+        - blob 即用来存放自定义的结构体的区域
+        - &#34;MODE_ID&#34; ，它的值为blob object ID，drm驱动可以根据该ID找到对应的drm_property_blob结构体，该结构体中存放着modeinfo的相关信息
+      - IMMUTABLE TYPE
+        - 表示该property为只读，应用程序无法修改它的值，如&#34;IN_FORMATS&#34;
+      - ATOMIC TYPE
+        - 表示该property只有在drm应用程序（drm client）支持ATOMIC操作时才可见
+    - standard properties
+      - 在任何平台上都会被创建
+      - CRTC ![CRTC](images/20162428b4b5fadfe0955a274f7057bf30e5a855d2211374459b2f0651444968.png)
+        - 可选的 ![可选的](images/c98c79915cebeb46382df0e4b7a04624b50d23b5102f5be73818644491943c23.png)
+      - PLANE ![PLANE](images/2f85d56e7949f1fd9ea9d2bcbbf66daf5da3f5fef11523395783ecb143448453.png)
+        - 可选的 ![可选的](images/5c5fb3dafb2184cd4a687c3f00d3fe1c68a4cc6447b9e6889757550b61778afb.png)
+      - CONNECTOR ![CONNECTOR](images/8e204dee4add9884c2bef0942b457c554de3e340580c21dd121fdd9b8e11ae43.png)
+        - 可选的 ![可选的](images/631c2c5c969bf941a25f21ae9575ab7dc52ab05211095cedd52bb3c16cc4eba6.png)
+    - [操作 property](https://blog.ffwll.ch/2015/08/atomic-modesetting-design-overview.html)
+      - 通过 name 来获取 property，通过 id 来操作 property，通过 value 来修改 property 的值
+        - 代码描述 ![代码描述](images/e770039b102c81471df0a2edc7e9c6b3b435fab41c20c73beb54e621c71d63a8.png)
+      - 在libdrm中，所有的操作都是以Object ID来进行访问的，因此要操作property，首先需要获取该property的Object ID
+      - CRTC
+        - 伪代码 ![伪代码](images/08e7d5cf193521979c8d301cb77b62baa4677317742811817f62e5e158cc52a6.png)
+          - 凡是被 DRM_MODE_PROP_ATOMIC 修饰过的 property，只有在 drm 应用程序支持 Atomic操作时才可见，否则该 property 对应用程序不可见。因此通过设置 DRM_CLIENT_CAP_ATOMIC 这个flag，来告知DRM驱动该应用程序支持Atomic操作
+        - 实际代码 ![实际代码](images/ebaeed36079747bc8aa93505edfeca47059868f4dd8c1935535c847aa260a850.png)
+          &gt; #define _GNU_SOURCE
+          &gt; #include &lt;errno.h&gt;
+          &gt; #include &lt;fcntl.h&gt;
+          &gt; #include &lt;stdbool.h&gt;
+          &gt; #include &lt;stdint.h&gt;
+          &gt; #include &lt;stdio.h&gt;
+          &gt; #include &lt;stdlib.h&gt;
+          &gt; #include &lt;string.h&gt;
+          &gt; #include &lt;sys/mman.h&gt;
+          &gt; #include &lt;time.h&gt;
+          &gt; #include &lt;unistd.h&gt;
+          &gt; #include &lt;xf86drm.h&gt;
+          &gt; #include &lt;xf86drmMode.h&gt;
+          &gt; struct buffer_object {
+          &gt; 	uint32_t width;
+          &gt; 	uint32_t height;
+          &gt; 	uint32_t pitch;
+          &gt; 	uint32_t handle;
+          &gt; 	uint32_t size;
+          &gt; 	uint8_t *vaddr;
+          &gt; 	uint32_t fb_id;
+          &gt; };
+          &gt; struct buffer_object buf;
+          &gt; static int modeset_create_fb(int fd, struct buffer_object *bo)
+          &gt; {
+          &gt; 	struct drm_mode_create_dumb create = {};
+          &gt;  	struct drm_mode_map_dumb map = {};
+          &gt; 	create.width = bo-&gt;width;
+          &gt; 	create.height = bo-&gt;height;
+          &gt; 	create.bpp = 32;
+          &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &amp;create);
+          &gt; 	bo-&gt;pitch = create.pitch;
+          &gt; 	bo-&gt;size = create.size;
+          &gt; 	bo-&gt;handle = create.handle;
+          &gt; 	drmModeAddFB(fd, bo-&gt;width, bo-&gt;height, 24, 32, bo-&gt;pitch,
+          &gt; 			   bo-&gt;handle, &amp;bo-&gt;fb_id);
+          &gt; 	map.handle = create.handle;
+          &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_MAP_DUMB, &amp;map);
+          &gt; 	bo-&gt;vaddr = mmap(0, create.size, PROT_READ | PROT_WRITE,
+          &gt; 			MAP_SHARED, fd, map.offset);
+          &gt; 	memset(bo-&gt;vaddr, 0xff, bo-&gt;size);
+          &gt; 	return 0;
+          &gt; }
+          &gt; static void modeset_destroy_fb(int fd, struct buffer_object *bo)
+          &gt; {
+          &gt; 	struct drm_mode_destroy_dumb destroy = {};
+          &gt; 	drmModeRmFB(fd, bo-&gt;fb_id);
+          &gt; 	munmap(bo-&gt;vaddr, bo-&gt;size);
+          &gt; 	destroy.handle = bo-&gt;handle;
+          &gt; 	drmIoctl(fd, DRM_IOCTL_MODE_DESTROY_DUMB, &amp;destroy);
+          &gt; }
+          &gt; static uint32_t get_property_id(int fd, drmModeObjectProperties *props,
+          &gt; 				const char *name)
+          &gt; {
+          &gt; 	drmModePropertyPtr property;
+          &gt; 	uint32_t i, id = 0;
+          &gt; 	/* find property according to the name */
+          &gt; 	for (i = 0; i &lt; props-&gt;count_props; i++) {
+          &gt; 		property = drmModeGetProperty(fd, props-&gt;props[i]);
+          &gt; 		if (!strcmp(property-&gt;name, name))
+          &gt; 			id = property-&gt;prop_id;
+          &gt; 		drmModeFreeProperty(property);
+          &gt; 		if (id)
+          &gt; 			break;
+          &gt; 	}
+          &gt; 	return id;
+          &gt; }
+          &gt; int main(int argc, char **argv)
+          &gt; {
+          &gt; 	int fd;
+          &gt; 	drmModeConnector *conn;
+          &gt; 	drmModeRes *res;
+          &gt; 	drmModePlaneRes *plane_res;
+          &gt; 	drmModeObjectProperties *props;
+          &gt; 	drmModeAtomicReq *req;
+          &gt; 	uint32_t conn_id;
+          &gt; 	uint32_t crtc_id;
+          &gt; 	uint32_t plane_id;
+          &gt; 	uint32_t blob_id;
+          &gt; 	uint32_t property_crtc_id;
+          &gt; 	uint32_t property_mode_id;
+          &gt; 	uint32_t property_active;
+          &gt; 	fd = open(&#34;/dev/dri/card0&#34;, O_RDWR | O_CLOEXEC);
+          &gt; 	res = drmModeGetResources(fd);
+          &gt; 	crtc_id = res-&gt;crtcs[0];
+          &gt; 	conn_id = res-&gt;connectors[0];
+          &gt; 	drmSetClientCap(fd, DRM_CLIENT_CAP_UNIVERSAL_PLANES, 1);
+          &gt; 	plane_res = drmModeGetPlaneResources(fd);
+          &gt; 	plane_id = plane_res-&gt;planes[0];
+          &gt; 	conn = drmModeGetConnector(fd, conn_id);
+          &gt; 	buf.width = conn-&gt;modes[0].hdisplay;
+          &gt; 	buf.height = conn-&gt;modes[0].vdisplay;
+          &gt; 	modeset_create_fb(fd, &amp;buf);
+          &gt; 	drmSetClientCap(fd, DRM_CLIENT_CAP_ATOMIC, 1);
+          &gt; 	/* get connector properties */
+          &gt; 	props = drmModeObjectGetProperties(fd, conn_id,	DRM_MODE_OBJECT_CONNECTOR);
+          &gt; 	property_crtc_id = get_property_id(fd, props, &#34;CRTC_ID&#34;);
+          &gt; 	drmModeFreeObjectProperties(props);
+          &gt; 	/* get crtc properties */
+          &gt; 	props = drmModeObjectGetProperties(fd, crtc_id, DRM_MODE_OBJECT_CRTC);
+          &gt; 	property_active = get_property_id(fd, props, &#34;ACTIVE&#34;);
+          &gt; 	property_mode_id = get_property_id(fd, props, &#34;MODE_ID&#34;);
+          &gt; 	drmModeFreeObjectProperties(props);
+          &gt; 	/* create blob to store current mode, and retun the blob id */
+          &gt; 	drmModeCreatePropertyBlob(fd, &amp;conn-&gt;modes[0],
+          &gt; 				sizeof(conn-&gt;modes[0]), &amp;blob_id);
+          &gt; 	/* start modeseting */
+          &gt; 	req = drmModeAtomicAlloc();
+          &gt; 	drmModeAtomicAddProperty(req, crtc_id, property_active, 1);
+          &gt; 	drmModeAtomicAddProperty(req, crtc_id, property_mode_id, blob_id);
+          &gt; 	drmModeAtomicAddProperty(req, conn_id, property_crtc_id, crtc_id);
+          &gt; 	drmModeAtomicCommit(fd, req, DRM_MODE_ATOMIC_ALLOW_MODESET, NULL);
+          &gt; 	drmModeAtomicFree(req);
+          &gt; 	printf(&#34;drmModeAtomicCommit SetCrtc\n&#34;);
+          &gt; 	getchar();
+          &gt; 	drmModeSetPlane(fd, plane_id, crtc_id, buf.fb_id, 0,
+          &gt; 			50, 50, 320, 320,
+          &gt; 			0, 0, 320 &lt;&lt; 16, 320 &lt;&lt; 16);
+          &gt; 	printf(&#34;drmModeSetPlane\n&#34;);
+          &gt; 	getchar();
+          &gt; 	modeset_destroy_fb(fd, &amp;buf);
+          &gt; 	drmModeFreeConnector(conn);
+          &gt; 	drmModeFreePlaneResources(plane_res);
+          &gt; 	drmModeFreeResources(res);
+          &gt; 	close(fd);
+          &gt; 	return 0;
+          &gt; }
+          - 原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id） ![原来的 drmModeSetCrtc(crtc_id, fb_id, conn_id, &amp;mode) 被上面这部分代码取代了（除了 fb_id）](images/396c5623631c89f24adbd4b35ae1a5a8f1dc5a7dcdd9ee422a2bcfa5b63dce5e.png)
+          - 代码没有添加对 fb_id 的操作，因此它的作用只是初始化CRTC/ENCODER/CONNECTOR硬件，以及建立硬件链路的连接关系，并不会显示framebuffer的内容，即保持黑屏状态。framebuffer的显示将由后面的 drmModeSetPlane() 操作来完成
+          - drmModeSetPlane() 调用之前，必须先调用drmModeSetCrtc() 初始化底层硬件，否则plane设置将无效。而通过上面的程序运行结果可以证明，drmModeAtomicCommit() 操作同样可以初始化底层硬件。
+      - PLANE
+        - 当初传入 drmModeSetPlane 对应的参数 ![当初传入 drmModeSetPlane 对应的参数](images/e85ea5163ddca68d04bb3efb208fd1408f2d2491fcc77309ac1352c756aaa854.png)
+          - 对应的 drmModeSetPlane ![对应的 drmModeSetPlane](images/bbd73527a9e1300ca9ffbce23ae515860ea5f3d3dee378fb47652d24026d1751.png)
+          - 两者的对比 ![两者的对比](images/90184ecc752fd2b75fc4fab334f5a411bb02114dda30c0bb655544a13fef330a.png)
+        - flags 参数
+          - DRM_MODE_PAGE_FLIP_EVENT
+            - 请求底层驱动发送PAGE_FLIP事件，上层应用需要调用 drmHandleEvent() 来接收并处理相应事件
+          - DRM_MODE_ATOMIC_TEST_ONLY
+            - 仅用于试探本次commit操作是否能成功，不会操作真正的硬件寄存器
+            - 不能和 DRM_MODE_PAGE_FLIP_EVENT 同时使用
+          - DRM_MODE_ATOMIC_NONBLOCK
+            - 允许本次commit操作异步执行，即无需等待上一次commit操作彻底执行完成，就可以发起本次操作
+            - drmModeAtomicCommit() 默认以BLOCK（同步）方式执行
+          - DRM_MODE_ATOMIC_ALLOW_MODESET
+            - 告诉底层驱动，本次commit操作修改到了modeseting相关的参数，需要执行一次full modeset动作</code></pre></article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>思维导图</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/" class="flex align-center">
+        <span>ELF（Executable and Linking Format）</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

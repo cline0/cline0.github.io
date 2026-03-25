@@ -1,0 +1,4556 @@
+<!DOCTYPE html>
+<html lang="zh_cn" dir="ltr">
+<head>
+  <!--
+Made with Book Theme
+https://github.com/alex-shpak/hugo-book
+-->
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # 线程 - 线程标识 - 每个线程都有一个 ID，但是只有在具体的进程上下文中才有意义 - 线程 ID 用 pthread_t 数据类型进行表示 - pthread_self 用来获取线程自身的 ID ![pthread_self 用来获取线程自身的 ID](images/151f02069be97a1a09a685fbfa7407bbbee3f2d6a0475ff83142e93427fd8eb4.png) - pthread_equal 用来判断两个线程 ID 是否相同 ![pthread_equal 用来判断两个线程 ID 是否相同](images/7c0f7d6cc50b5a247b409b0300f4f241659542394a96673e25bae8bfd1e3a66d.png) - 线程创建 - pthread_create ![pthread_create](images/c7535ccafab24e9e7ec3180d6816f9ce32c9d592bf4fe5522865f64fd2b31a1f.png) - 不会设置 errno，而是直接返回错误码 - 当 pthread_create 成功返回时，tidp 包含了新创建线程的线程 ID - 线程属性可以为 NULL - 新创建的线程从 start_rtn 函数的地址开始运行 - 如果向 start_rtn 函数传递的参数不止一个，那么需要把这些参数放到一个结构中，然后把这个结构的地址作为 arg 参数传入 - 线程终止 - 如果进程中的任意线程调用了exit、_Exit或者_exit，那么整个进程就会终止 - 单个线程可以通过 3 中方式退出 - 从 start_rtn 函数返回，其返回值是线程的退出码 - 线程可以被同一进程中的其他线程取消 - pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消 ![pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消](images/382281fe728836fd81baaf08c12e6972e70c4c569d75c3739995ff60981f3bea.png) - 调用线程不会等待 - 线程可以安排它退出时需要调用的函数，这样的函数被称为线程清理处理程序（thread cleanup handler），一个线程可以建立多个清理处理程序，这些函数被存储在栈中，所以执行顺序与注册顺序相反 - pthread_cleanup_push 和 pthread_cleanup_pop 函数 ![pthread_cleanup_push 和 pthread_cleanup_pop 函数](images/32410aaabe4bfe58eaa08f6c221fa58c321f91b6f45b2a0c12e1690f2d9b6398.png) - pthread_cleanup_pop 函数中的 execute 参数设置为 0， 则在删除该清理函数之前，不执行该清理函数，如果为非零值，则执行。 - 注意：当线程从 start_rtn 返回而终止线程时线程不会调用线程处理程序，除非调用 pthread_exit 或者响应取消请求 - 线程调用 pthread_exit ![线程调用 pthread_exit](images/fda7a6c531d56e8af13b945c72b01eb6b59fc38a731ae3fe9d11c419d3be0781.png) - rval_ptr - 指向线程返回值的指针 - pthread_join ![pthread_join](images/38ae5fc4b3852cf7b50190e1d1e0a789b13b5b7fd383be44506dc60f37bc9aca.png) - 调用线程将一直阻塞，直到指定的线程终止 - 可以根据 rval_ptr 来判断线程是如何终止的 - *rval_ptr = PTHREAD_CANCELED，线程被取消 - *rval_ptr = 返回码，线程调用 pthread_exit 或者从 start_rtn 函数中返回 - 调用 pthread_join 自动把线程置于分离状态，如果线程已经处于分离状态，则调用失败， errno = EINVAL - 如果对线程返回值不感兴趣，则可以将 rval_ptr 设置 NULL - 在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态： ![在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态：](images/a928fa87f71f4595fe2b5944441cca8e5bb3bf730818365ee4de1ced2c476ab1.png) - 线程和进程的原语比较 ![线程和进程的原语比较](images/1e0139258ae4e18f25221150c4d1245cacdeb7fb9cfe3856c4a00052b3b8c8e8.png) - 线程同步 - 互斥量（mutex） - 可以确保同一时间只有一个线程访问数据 - 对互斥量加锁之后，任何其他尝试再次对互斥量加锁的线程都会被阻塞，直到当前线程释放该互斥锁。 - 如果释放互斥量时有一个以上的线程阻塞，那么在该锁上阻塞的所有线程都会被唤醒，最先可运行的线程就会获得该锁 - 用 pthread_mutex_t 类型来表示互斥量 - 在使用之前，需要对它进行初始化 - 如果 mutex 是静态的，可以将其赋值为 PTHREAD_MUTEX_INITISLIZER - 如果 mutex 不是静态的，可以调用 pthread_mutex_init 来进行初始化 - 如果 mutex 是动态分配的（通过 malloc），则还需要在释放内存时调用 pthread_mutex_destory - 对互斥量加锁和解锁 ![对互斥量加锁和解锁](images/becb196de910641402ae853cd3923cc543f87bab51e98b10d68e42bc045445fd.png) - 如果不希望线程被阻塞，调用 pthread_mutex_trylock,如何返回 0，则说明获取锁成功，如果返回 EBUSY，则说明不能获取锁 - pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间 ![pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间](images/4d8dec1defedd1b6b1443dc372209ca3f767ea34e8c1810ec54bcab2838a267d.png) - 指定的时间值是绝对时间，而不是相对时间 - 读写锁 （reader-writer lock） - 也被称为共享互斥锁（shared-exclusive lock） - 读写锁有三种状态 - 读模式下加锁状态 - 所有以读模式加锁的线程都可以获得该锁，但是以写模式加锁的线程会被阻塞，直到所有线程都释放了他们的读锁 - 一般情况下，当有一个尝试获得写锁的线程被阻塞之后，通常会阻塞随后的尝试获取读锁的线程，避免读锁长时间占用，而等待的写锁长时间得不到满足 - 写模式下加锁状态 - 在这个锁被解锁之前，所有试图对这个锁加锁的线程都会被阻塞 - 不加锁状态 - 一次只有一个线程可以占有写模式的读写锁，但是多个线程可以同时占有读模式的读写锁 - 读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁 ![读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁](images/a14a0b3c29ec463a681dbe4fb89449d3771281d15e832a334846488fcc045804.png) - 加锁和释放锁 ![加锁和释放锁](images/12e9bedae75a4a68e8bc91cb91b81c30287d5b111caf44b32144e6dc945b2d6e.png) - 尝试获取锁，如果没有获取到锁，会返回 EBUSY ![尝试获取锁，如果没有获取到锁，会返回 EBUSY](images/eb882550bad129ef54e52379bb463eb32c98882bbc277b3c9246365bd0011e76.png) - 带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT ![带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT](images/f458dc16b0a382b4125d1d8fca9b6df7a6aa99a80e52f2ac6c10b82d06ede999.png) - 超时指定的是绝对时间，而不是相对时间 - 条件变量 - 条件变量与互斥量一起使用时，允许线程以无竞争的方式等待特定的条件发生 - 使用 pthread_cond_t 来表示条件变量 - 在使用条件变量之前必须对其进行初始化 - 如果是静态分配的条件变量，可以对其赋值为 PTHREAD_COND_INITIALIZER - 如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数： ![如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数：](images/6999882a179a765d5dd2c916b411bdcc427be7d6ec3ac6d02cd8efbe8952482d.png) - 在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化 ![在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化](images/461649ae1bf17454c1d4a3217a20e8e7adece40f29aceedda13cbdb05c44d306.png) - 等待条件变量改变： ![等待条件变量改变：](images/9cfce4cdcd2b408e2e76c501dc4fe329f43da668f3b69398ec89fd952ea27cc1.png) - 传递给这两个函数的 mutex 必须已经处于锁住的状态（这主要是确保进行条件判断的时候没有其他线程修改条件），如果没有锁住 mutex，则可能进行条件判断不满足后，条件变量改变，而该变量刚好满足，但是此时该线程已经阻塞，故而不会接受到条件变量改变的信号 - 这两个函数会自动将调用线程放在等待条件的线程列表上。然后对互斥量解锁（确保其他线程可以更改 mutex 保护的共享数据） - pthread_cond_wait 返回时，会将 mutex 重新恢复到锁住的状态 - 通知条件变量已经改变： ![通知条件变量已经改变：](images/2f394d9a611c1e24f53f49cac69573fa9e22b283811b47590efff4fe63b4b3d9.png) - pthread_cond_signal 唤醒一个等待该条件的线程 - pthread_cond_broadcast 唤醒等待该条件的所有线程 - 自旋锁 - 与互斥量相似，但是不通过休眠来使线程等待，而是一直处于忙等状态（自旋） - 适用于：锁被持有的时间短，而且线程不希望在重新调度上花费太多的成本 - 初始化和反初始化 ![初始化和反初始化](images/163b17cde25288fada25d85d50e6fb9b1dadc15d75a352ccf91e303ddc43aad9.png) - pshared 表示进程共享属性，表明自旋锁是如何获取的 - PTHREAD_PROCESS_SHARED，则自旋锁能被可以访问锁底层内存的线程所获取，即便那些线程属于不同的进程 - PTHREAD_PROCESS_PRIVATE，自旋锁只能被初始化该锁的进程内部的线程锁访问 - 加锁和释放锁 ![加锁和释放锁](images/c4a312d5a097628fa004e1ce54c9bf4720ecf1916b51c551ebc1f2e7b040771b.png) - pthread_spin_trylock 不能自旋 - 如果线程已经对自旋锁加锁了，但是仍然调用 pthread_spin_lock，会返回 EDEADLK 错误（或者其他错误），或者可能会永久自旋 - 不要在持有自旋锁的情况下调用会休眠的函数 - 屏障（barrier） - 屏障允许每个线程等待，直到所有的合作线程都到达某一点，然后从该点继续执行 - 初始化和反初始化 ![初始化和反初始化](images/b5d1800b51fe1905fbb0974cbbac072b8941f91ea010fea53e40ea6e33658850.png) - count 指定所有线程在继续运行之前，必须达到的线程数目 - 使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来 ![使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来](images/48f83bee857b5fed7f57213af79228967f59b73f1d53b69774cad91f168ea1df.png) - 一旦达到屏障计数值，而且线程处于非阻塞状态，屏障就可以被重用。但是除非在调用了pthread_barrier_destroy 函数之后，又调用了 pthread_barrier_init 函数对计数用另外的数进行初始化，否则屏障计数不会改变。 - 线程限制，sysconf 函数 ![线程限制，sysconf 函数](images/3fe171e3aa912bae370f7c2585bfc2986d3c62eea15c44d4720bb1a8fc0dfe55.png) - 属性 - pthread 接口通过设置与每个对象关联的不同属性来细调线程和对象之间的行为 - 通常，管理这些属性的函数都遵循相同的模式 - 每个对象与它自己类型的属性对象进行关联 - 例如，线程与线程属性关联，互斥量以互斥量属性关联 - 一个属性对象可以含有多个属性。属性对象对于应用程序来说是不透明的，需要提供相应的函数来管理属性对象 - 有初始化函数，把属性对象设置为默认值 - 有销毁属性对象的函数 - 每个属性都有一个从属性对象中获取属性值的函数 - 每个属性都有一个设置属性值的函数，属性值作为参数按值传递 - 线程属性（pthread_attr_t） - 初始化函数和反初始化函数 ![初始化函数和反初始化函数](images/3b52ad23ce3675f873fbfb6e7d0dd8f3a1c300327d4b6286ede934f8416fc444.png) - 反初始化函数会使用无效的值来初始化属性对象，因此，会导致该属性对象不可用 - 属性 ![属性](images/82e9bf172c5038b6ba76177980be9bf98eb776ecf9b28d9da76dd95881b8b633.png) - detachstate ![detachstate](images/8bad8f0a2de1056086ec1186c21b81b755dc1315c390a50c1b83e16ea5e56c3e.png) - PTHREAD_CREATE_DETACHED - 以分离状态启动线程。通常在不想知道线程的返回结果时使用 - PTHREAD_CREATE_JOINABLE - 正常启动线程 - stack ![stack](images/d45b10f01b52b535ca9d54ae86e336ef109be9bdcfc59539f1178bc25a72dd22.png) - stackaddr 被定义为栈的最低内存地址（可能是栈的“最高处”） - stacksize（不能小于 PTHREAD_STACK_MIN） ![stacksize（不能小于 PTHREAD_STACK_MIN）](images/76d488d6c7a1477004c2f0c4c2009d4db7aef40fe106f8b0ad77d3740bb72707.png) - 不用自己处理栈的分配问题，但是改变默认栈的大小 - guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小 ![guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小](images/45cfe94d6eedffd124da3cdfc9e0fffa3b68183b4a1f73b5e0e17fe418338f6a.png) - 如果修改了线程属性 stackattr，相当于设置了 guardsize = 0 - 还有一些实时相关的属性来供实时应用程序使用 - 互斥量属性（pthread_mutexattr_t） - 初始化和反初始化函数 ![初始化和反初始化函数](images/61abd645137be0f6bd30e43481a1dcd529a90aac64941a612bb7d2edcad63aeb.png) - 属性 - 进程共享属性 ![进程共享属性](images/926b40e1b4d351c335747e5a5dfa5e0cb652b3c73a9e1f976c01ad90bbf6337e.png) - PTHRAD_PROCESS_PRIVATE - 默认值 - PTHREAD_PROCESS_SHARED - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步 - 健壮属性 ![健壮属性](images/ec1e234e806d2504ad75b704e1667cbec841284f5688509a30357bd280022303.png) - 用于在多个进程间共享的互斥量 - 当持有互斥量的进程终止时，要解决互斥量状态恢复的问题 - PTHREAD_MUTEX_STALLED - 持有互斥量的进程终止时不采取动作 - PTHREAD_MUTEX_ROBUST - 当另一个进程的线程调用 pthread_mutex_lock 时返回 EOWNERDEAD，而不是 0 - 为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的 ![为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的](images/6046e99634f833a9f1bdbb72f5e1b0396e9d15eca3f4bf7c4f1eade79c158707.png) - 同时，如果没有调用此函数，但是调用了 pthread_mutex_unlock 函数，那么由于该锁而阻塞的线程会收到 ENOTRECOVERABLE （不可恢复）错误码，同时该互斥量将不再可用 - 综上，可以尝试恢复互斥量保护的数据之后，调用此函数，就可以使该互斥量正常工作 - 类型属性 ![类型属性](images/dbbbdb008c4df7136320c588b9175ba732c9cb30b3cf11d8fa627184524f2baf.png) - 控制互斥量的锁定特性 - PTHREAD_MUTEX_NORMAL - 不做任何特殊的错误检查或死锁检测 - PTHREAD_MUTEX_ERRORCHECK - 提供错误检查 - PTHREAD_MUTEX_RECURSIVE - 此互斥量类型允许同一线程在互斥量解锁之前对该互斥量进行多次加锁 - 此种互斥量维护锁的计数，在解锁次数和加锁次数不相同的情况下，不会释放 - PTHREAD_MUTEX_DEFAULT - 操作系统在实现它的时候可以把这种类型自由地映射到其他互厅量类型中的一种 - 上述类型的行为总结 ![上述类型的行为总结](images/ec70dcdfa855ce3c0ac963982fb1a0817762fe437f8c8c689d160348795dae60.png) - 不占用时解锁的含义是：一个线程对被另一个线程所加锁的互斥量进行解锁的情况 - 读写锁属性（pthread_rwlockattr_t） - 初始化与反初始化 ![初始化与反初始化](images/162cc4cfce2b5d33bf61aa66763196812f5b76711819a538a7bcef91e11357aa.png) - 属性 - 进程共享属性 ![进程共享属性](images/cce272bb6e303fed850e83aef24d63e1a9b24b9458ac5ae30d438b009f6f8214.png) - PTHRAD_PROCESS_PRIVATE - 默认值 - PTHREAD_PROCESS_SHARED - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步 - 条件变量属性 - 初始化与反初始化 ![初始化与反初始化](images/fe6a49723c4500d284a1111c5380955cc849bd3cea256fa42d3f1e8e252b5a38.png) - 属性 - 进程共享属性 ![进程共享属性](images/0d4cdc5c3463ac2bf7e6a5070f1d1dd6764663558d8f67ff3374a0223f25072e.png) - 时钟属性 ![时钟属性](images/2186a97258e40324ea84274aef6ef71496209a5b7014a8848b046c45c36d6412.png) - 控制 pthread_cond_timedwait 函数的超时参数（tspr）采用的是哪个时钟 - 合法值是时钟 ID ![合法值是时钟 ID](images/1ab58755a6b050f324d62a4d18a15ba0b2e629784c90f61146b4e9c8d5a5de72.png) - 屏障属性（pthread_barrierattr_t） - 初始化与反初始化 ![初始化与反初始化](images/1ea70104d726e4303ca0280dc602083cbde940473c1140239bdc0e16084019d9.png) - 进程共享属性 ![进程共享属性](images/d81915e7577cdc8bb5a8a2f28e430c345c19503285ac7d8129de293c4e256a0e.png) - 重入 - 如果一个函数在相同的时间点可以被多个线程安全地调用，则称该函数是线程安全的 - 支持线程安全函数的操作系统实现会在&amp;lt;unistd.h&amp;gt; 中定义符号 _POSIX_THREAD_SAFE_FUNCTIONS。应用程序也可以在sysconf 函数中传入_SC_THREAD_SAFE_FUNCTIONS 参数在运行时检查是否支持线程安全函数 - POSIX.1 中不能保证线程安全的函数 ![POSIX.1 中不能保证线程安全的函数](images/5fd6b51c2dfb73ab9273e8331a9635783fe1d583ff9c40ad43009538070cbbc4.png) - 在 Single Unix Specification 中定义的所有函数中，除了左侧图片上的函数不能保证线程安全，其他函数都保证是线程安全的 - termid 和 tmpnam 函数在参数传入空指针时并不能保证是线程安全的 - 如果参数 mbstate_t 传入的是空指针，也不能保证 wcrtomb 和 wcsrtombs 函数是线程安全的 - 替代的线程安全函数 ![替代的线程安全函数](images/5144f2f2ecddc186885661edcaf3e2c0775561139d8b1c0a92b3c5ae87e41081.png) - *_r 表示是可重入的 - 很多函数并不是线程安全的，因为它们返回的数据存放在静态的内存缓冲区中。通过修改接口，要求调用者自己提供缓冲区可以使函数变为线程安全 - POSIX.1 提供了以线程安全的方式管理 FILE 对象的方法 - 函数 ![函数](images/84be644c36a66e0108f44af82bf9e6b51018ac2ef69aef634b216c4536405924.png) - FILE 对象内部的锁是递归的（可重入的） - 如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数： ![如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数：](images/299038bb0c620e205879e0e171aed47e7ce48f87732c617ed61aeb16b32edbe6.png) - 一旦对FILE对象进行加锁，就可以在释放锁之前对这些函数进行多次调用。这样就可以多次的数据读写上分摊总的加解锁的开销 - 线程特定数据（thread-specific data） - 一个进程中的所有线程都可以访问这个进程的整个地址空间 - 除了使用寄存器以外，一个线程没有办法阻止另一个线程访问它的数据。线程特定数据也不例外。虽然底层的实现部分并不能阻止这种访问能力，但管理线程特定数据的函数可以提高线程间的数据独立性，使得线程不太容易访问到其他线程的线程特定数据 - 键 - 在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问 ![在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问](images/beb562cde4959da0a7eeb5d34c9449ecafeed7fffee3f4bdc22f6b47a0444ac7.png) - 创建的键存储在 keyp 指向的内存单元中，这个键可以被进程中的所有线程使用，但每个线程 把这个键与不同的线程特定数据地址进行关联 - 创建新键时，每个线程的数据地址设为空值 - destructor 被称为析构函数，当线程退出且该线程与该键关联的数据地址不为空时被调用。可以为 NULL - 调用顺序在线程清理函数之后 - 线程的三种终止方式都会执行析构函数 - 析构函数可能会调用另一个函数，在析构函数中也可能创建新的线程特定数据，并且把这个数据与当前的键关联起来。当所有的析构函数都调用完成之后，系统会检查是否还有非空的线程特定数据值与该键关联，如果有的话，再次调用析构函数，一直重复直到线程的所有键都为空线程特定数据值或者重复了 PTHREAD_DESTRUCTOR_ITERATIONS 定义的最大次数的尝试 - 每个操作系统可以对进程可分配的键的数量进行限制（PTHREAD_KEYS_MAX） - 取消键与线程特定数据值之间的联系 ![取消键与线程特定数据值之间的联系](images/d6ac63075316647703182a86ccf23bc959a175166ffcd3b6425959c84ca1041c.png) - 不会激活与键关联的析构函数 - 将键和线程特定数据联系起来 ![将键和线程特定数据联系起来](images/5386747fc50f02879544261454991a1d67a1a453dbd8a76af8e21359ce118209.png) - pthread_once - 只执行一次，可以解决数据竞争问题 - pthread_once_t ![pthread_once_t](images/2598999862242dcf5f39b2cfb2ecff69eb96be3685a76b9d2d35cba07b22736e.png) - pthread_once 函数 ![pthread_once 函数](images/dfc5cdbe461cd0449d6e9ae658d7c8dac6136187208245513ca891080d6b044c.png) - initflag 必须是一个非本地的变量（全局变量或者静态变量），而且必须初始化为 PTHREAD_ONCE_INIT - 取消选项 - 有 2 个线程属性并没有包含在 pthread_attr_t 中：可取消状态和可取消类型 - 调用 pthread_cancel 的线程并不等待线程终止，直到线程到达某个取消点 - 取消点事线程检查它是否被取消的一个位置，如果取消了，则按照请求行事 - POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现 ![POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现](images/84285ad67238972e88c8c4fd21ee36a0feb029c05c1a7bd08ca7759b003dcce5.png) - POSIX.1 定义的可选的取消点 ![POSIX.1 定义的可选的取消点](images/0bb86bdaf31b80da4ec572fa7985648b779baf830c6d1f319b1e826788756592.png) - 可取消状态属性 ![可取消状态属性](images/f7b0a2783e0894b885f899e1a08046985cca202663ef5af1be00ed1ab3e4c847.png) - PTHREAD_CANCEL_ENABLE，默认值 - 当在取消点收到 pthread_cancel 发出的请求时，此线程会被取消，并调用注册的线程清理函数 - PTHREAD_CANCEL_DISABLE - pthread_cancel 并不会杀死此线程，但是会将请求挂起，当线程变为 PTHREAD_CACEL_ENABLE 时就会在下一个取消点上对所有挂起的取消请求进行处理 - pthread_setcancelstate把当前的可取消状态设置为state，把原来的可取消状态存储在由 oldstate指向的内存单元，这两步是一个原子操作 - pthread_testcancel 函数用于添加自己的取消点 ![pthread_testcancel 函数用于添加自己的取消点](images/99bd0490c5a4aa6cc3800eb689a93f04266a90368d7985a0e41ef281ded34c00.png) - 调用pthread_testcancel时，如果有某个取消请求正处于挂起状态，而且取消并没有置为无效，那么线程就会被取消。但是，如果取消被置为无效，pthread_testcancel调用就没有任何效果 - 可取消类型 ![可取消类型](images/dab5c97880bab5f57541f3b340d0e303557721d20363b335a894ec21045ee3fe.png) - PTHRADCANCEL_DEFERRED - 在取消点处取消 - PTHREAD_CANCEL_ASYNCHRONOUS - 可以在任意时间取消，而不是非得遇到检查点 - 线程与信号 - 每个线程都有自己的信号屏蔽字，但是信号的处理是进程中所有线程共享的（意味着当某个线程修改了与某个信号相关的处理行为之后，则所有线程都共享这个处理行为的改变） - 进程中信号是被递送到单个线程的 - sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask ![sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask](images/e3f2506baa7c44b83bce0a876f28d3601f22eaecd167cc59617b2dd5ea58dd7e.png) - how 参数 - SIG_BLOCK - 把信号集添加到线程信号屏蔽字中 - SIG_SETMASK - 用信号集替换线程的信号屏蔽字 - SIG_UNBLOCK - 从线程信号屏蔽字中移除信号集 - 线程可以通过把set 参数设置为 NULL，并把oset参数设置为sigset_t结构的地址，来获取当前的信号屏蔽字。这种情况中的how参数会被忽略 - sigwait 等待一个或多个信号的出现 ![sigwait 等待一个或多个信号的出现](images/07014290650ac7c4464a6019cda9cfaef99abf052711c644d502dbd9e2b3cad5.png) - set 参数指定线程等待的信号集 - 返回时，signop 指向的整数将包含发送信号的数量 - 在返回之前，sigwait将从进程中移除那些处于挂起等待状态的信号。如果具体实现支持排队信号，并且信号的多个实例被挂起，那么sigwait将会移除该信号的一个实例，其他的实例还要继续排队 - 为了避免错误的行为发生，线程在调用 sigwait 之前，必须阻塞那些它正在等待的信号，否则有可能信号直接被发送给线程 - 使用 sigwait 的好处在于它可以简化信号处理，允许把异步产生的信号用同步的方式处理。 - 为了防止信号中断线程，可以把信号加到每个线程的信号屏蔽字中。然后可以安排专用线程处理 信号。 - 这些专用线程可以进行函数调用，不需要担心在信号处理程序中调用哪些函数是安全的，因为这些函数调用来自正常的线程上下文，而非会中断线程正常执行的传统信号处理程序 - 如果多个线程在sigwait的调用中因等待同一个信号而阻塞，那么在信号递送的时候，就只有一个线程可以从 sigwait 中返回 - 如果一个信号被捕获（例如进程通过使用 sigaction建立了一个信号处理程序），而且一个线程正在sigwait调用中等待同一信号，那么这时将由操作系统实现来决定以何种方式递送信号。操作系统实现可以让sigwait返回，也可以激活信号处理程序，但这两种情况不会同时发生 - pthread_kill 用于将信号发送给线程 ![pthread_kill 用于将信号发送给线程](images/396111081c29abd0d07862fc1317b4b67b94b6d417b465abff4a6e43cbde747f.png) - 可以传一个 0 值的 signo 来检查线程是否存在 - 如果信号的默认处理动作是终止该进程，那么把信号传递给某个线程仍然会杀死整个进程 - 闹钟定时器是进程资源，并且所有的线程共享相同的闹钟。所以，进程中的多个线程不可能互不干扰（或互不合作）地使用闹钟定时器 - 新建线程会继承当前线程的信号屏蔽字 - 线程与 fork - 如果父进程包含一个以上的线程，子进程在 fork 返回后，如果不是紧接着调用 exec，就需要清理锁状态（从父进程的地址空间中继承而来） - 在子进程中，只有一个线程。此线程是父进程中调用 fork 的线程的副本构成的 - 如果父进程中的该线程持有锁，子进程同样持有这些锁，这导致了问题：子进程中的线程没有办法知道它占有了哪些锁、需要释放哪些锁 - 如果 fork 之后立马调用 exec 则不会有任何问题 - 为了解决这个问题，在 fork 返回和在子进程调用一个 exec 函数之间，子线程只能调用异步信号安全的函数 - 要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序 ![要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序](images/1a58ea0198774dd8d306e0bf1dddcf63079cc32571352363d89e031d2cdf0c08.png) - prepare 处理程序有父进程在 fork 创建子进程前调用 - 任务是对父进程中定义的所有锁进行加锁 - parent 处理程序在 fork 创建子进程之后，返回之前在父进程上下文调用 - 任务是对 prepare 获取的所有锁进行解锁 - child 处理程序在 fork 返回之前在子进程的上下文中调用 - 释放 prepare 处理程序获取的所有锁 - 存在一些不足之处，只能在有限情况下使用： - 没有很好的办法对较复杂的同步对象（如条件变量或者屏障）进行状态的重新初始化 - 某些错误检查的互斥量实现在child fork处理程序试图对被父进程加锁的互斥量进行解锁时会产生错误 - 递归互斥量不能在 child fork 处理程序中清理，因为没有办法确定该互斥量被加锁的次数 - 如果子进程只允许调用异步信号安全的函数，child fork 处理程序就不可能清理同步对象， 因为用于操作清理的所有函数都不是异步信号安全的。实际的问题是同步对象在某个线程调用 fork 时可能处于中间状态，除非同步对象处于一致状态，否则无法被清理 - 如果应用程序在信号处理程序中调用了fork（这是合法的，因为 fork 本身是异步信号安全的)，pthread_atfork 注册的 fork 处理程序只能调用异步信号安全的函数，否则结果将是未定义的">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2e3440">
+<meta name="color-scheme" content="light dark"><meta property="og:url" content="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/">
+  <meta property="og:site_name" content="Cline&#39;s Blog">
+  <meta property="og:title" content="线程">
+  <meta property="og:description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # 线程 - 线程标识 - 每个线程都有一个 ID，但是只有在具体的进程上下文中才有意义 - 线程 ID 用 pthread_t 数据类型进行表示 - pthread_self 用来获取线程自身的 ID ![pthread_self 用来获取线程自身的 ID](images/151f02069be97a1a09a685fbfa7407bbbee3f2d6a0475ff83142e93427fd8eb4.png) - pthread_equal 用来判断两个线程 ID 是否相同 ![pthread_equal 用来判断两个线程 ID 是否相同](images/7c0f7d6cc50b5a247b409b0300f4f241659542394a96673e25bae8bfd1e3a66d.png) - 线程创建 - pthread_create ![pthread_create](images/c7535ccafab24e9e7ec3180d6816f9ce32c9d592bf4fe5522865f64fd2b31a1f.png) - 不会设置 errno，而是直接返回错误码 - 当 pthread_create 成功返回时，tidp 包含了新创建线程的线程 ID - 线程属性可以为 NULL - 新创建的线程从 start_rtn 函数的地址开始运行 - 如果向 start_rtn 函数传递的参数不止一个，那么需要把这些参数放到一个结构中，然后把这个结构的地址作为 arg 参数传入 - 线程终止 - 如果进程中的任意线程调用了exit、_Exit或者_exit，那么整个进程就会终止 - 单个线程可以通过 3 中方式退出 - 从 start_rtn 函数返回，其返回值是线程的退出码 - 线程可以被同一进程中的其他线程取消 - pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消 ![pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消](images/382281fe728836fd81baaf08c12e6972e70c4c569d75c3739995ff60981f3bea.png) - 调用线程不会等待 - 线程可以安排它退出时需要调用的函数，这样的函数被称为线程清理处理程序（thread cleanup handler），一个线程可以建立多个清理处理程序，这些函数被存储在栈中，所以执行顺序与注册顺序相反 - pthread_cleanup_push 和 pthread_cleanup_pop 函数 ![pthread_cleanup_push 和 pthread_cleanup_pop 函数](images/32410aaabe4bfe58eaa08f6c221fa58c321f91b6f45b2a0c12e1690f2d9b6398.png) - pthread_cleanup_pop 函数中的 execute 参数设置为 0， 则在删除该清理函数之前，不执行该清理函数，如果为非零值，则执行。 - 注意：当线程从 start_rtn 返回而终止线程时线程不会调用线程处理程序，除非调用 pthread_exit 或者响应取消请求 - 线程调用 pthread_exit ![线程调用 pthread_exit](images/fda7a6c531d56e8af13b945c72b01eb6b59fc38a731ae3fe9d11c419d3be0781.png) - rval_ptr - 指向线程返回值的指针 - pthread_join ![pthread_join](images/38ae5fc4b3852cf7b50190e1d1e0a789b13b5b7fd383be44506dc60f37bc9aca.png) - 调用线程将一直阻塞，直到指定的线程终止 - 可以根据 rval_ptr 来判断线程是如何终止的 - *rval_ptr = PTHREAD_CANCELED，线程被取消 - *rval_ptr = 返回码，线程调用 pthread_exit 或者从 start_rtn 函数中返回 - 调用 pthread_join 自动把线程置于分离状态，如果线程已经处于分离状态，则调用失败， errno = EINVAL - 如果对线程返回值不感兴趣，则可以将 rval_ptr 设置 NULL - 在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态： ![在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态：](images/a928fa87f71f4595fe2b5944441cca8e5bb3bf730818365ee4de1ced2c476ab1.png) - 线程和进程的原语比较 ![线程和进程的原语比较](images/1e0139258ae4e18f25221150c4d1245cacdeb7fb9cfe3856c4a00052b3b8c8e8.png) - 线程同步 - 互斥量（mutex） - 可以确保同一时间只有一个线程访问数据 - 对互斥量加锁之后，任何其他尝试再次对互斥量加锁的线程都会被阻塞，直到当前线程释放该互斥锁。 - 如果释放互斥量时有一个以上的线程阻塞，那么在该锁上阻塞的所有线程都会被唤醒，最先可运行的线程就会获得该锁 - 用 pthread_mutex_t 类型来表示互斥量 - 在使用之前，需要对它进行初始化 - 如果 mutex 是静态的，可以将其赋值为 PTHREAD_MUTEX_INITISLIZER - 如果 mutex 不是静态的，可以调用 pthread_mutex_init 来进行初始化 - 如果 mutex 是动态分配的（通过 malloc），则还需要在释放内存时调用 pthread_mutex_destory - 对互斥量加锁和解锁 ![对互斥量加锁和解锁](images/becb196de910641402ae853cd3923cc543f87bab51e98b10d68e42bc045445fd.png) - 如果不希望线程被阻塞，调用 pthread_mutex_trylock,如何返回 0，则说明获取锁成功，如果返回 EBUSY，则说明不能获取锁 - pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间 ![pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间](images/4d8dec1defedd1b6b1443dc372209ca3f767ea34e8c1810ec54bcab2838a267d.png) - 指定的时间值是绝对时间，而不是相对时间 - 读写锁 （reader-writer lock） - 也被称为共享互斥锁（shared-exclusive lock） - 读写锁有三种状态 - 读模式下加锁状态 - 所有以读模式加锁的线程都可以获得该锁，但是以写模式加锁的线程会被阻塞，直到所有线程都释放了他们的读锁 - 一般情况下，当有一个尝试获得写锁的线程被阻塞之后，通常会阻塞随后的尝试获取读锁的线程，避免读锁长时间占用，而等待的写锁长时间得不到满足 - 写模式下加锁状态 - 在这个锁被解锁之前，所有试图对这个锁加锁的线程都会被阻塞 - 不加锁状态 - 一次只有一个线程可以占有写模式的读写锁，但是多个线程可以同时占有读模式的读写锁 - 读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁 ![读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁](images/a14a0b3c29ec463a681dbe4fb89449d3771281d15e832a334846488fcc045804.png) - 加锁和释放锁 ![加锁和释放锁](images/12e9bedae75a4a68e8bc91cb91b81c30287d5b111caf44b32144e6dc945b2d6e.png) - 尝试获取锁，如果没有获取到锁，会返回 EBUSY ![尝试获取锁，如果没有获取到锁，会返回 EBUSY](images/eb882550bad129ef54e52379bb463eb32c98882bbc277b3c9246365bd0011e76.png) - 带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT ![带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT](images/f458dc16b0a382b4125d1d8fca9b6df7a6aa99a80e52f2ac6c10b82d06ede999.png) - 超时指定的是绝对时间，而不是相对时间 - 条件变量 - 条件变量与互斥量一起使用时，允许线程以无竞争的方式等待特定的条件发生 - 使用 pthread_cond_t 来表示条件变量 - 在使用条件变量之前必须对其进行初始化 - 如果是静态分配的条件变量，可以对其赋值为 PTHREAD_COND_INITIALIZER - 如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数： ![如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数：](images/6999882a179a765d5dd2c916b411bdcc427be7d6ec3ac6d02cd8efbe8952482d.png) - 在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化 ![在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化](images/461649ae1bf17454c1d4a3217a20e8e7adece40f29aceedda13cbdb05c44d306.png) - 等待条件变量改变： ![等待条件变量改变：](images/9cfce4cdcd2b408e2e76c501dc4fe329f43da668f3b69398ec89fd952ea27cc1.png) - 传递给这两个函数的 mutex 必须已经处于锁住的状态（这主要是确保进行条件判断的时候没有其他线程修改条件），如果没有锁住 mutex，则可能进行条件判断不满足后，条件变量改变，而该变量刚好满足，但是此时该线程已经阻塞，故而不会接受到条件变量改变的信号 - 这两个函数会自动将调用线程放在等待条件的线程列表上。然后对互斥量解锁（确保其他线程可以更改 mutex 保护的共享数据） - pthread_cond_wait 返回时，会将 mutex 重新恢复到锁住的状态 - 通知条件变量已经改变： ![通知条件变量已经改变：](images/2f394d9a611c1e24f53f49cac69573fa9e22b283811b47590efff4fe63b4b3d9.png) - pthread_cond_signal 唤醒一个等待该条件的线程 - pthread_cond_broadcast 唤醒等待该条件的所有线程 - 自旋锁 - 与互斥量相似，但是不通过休眠来使线程等待，而是一直处于忙等状态（自旋） - 适用于：锁被持有的时间短，而且线程不希望在重新调度上花费太多的成本 - 初始化和反初始化 ![初始化和反初始化](images/163b17cde25288fada25d85d50e6fb9b1dadc15d75a352ccf91e303ddc43aad9.png) - pshared 表示进程共享属性，表明自旋锁是如何获取的 - PTHREAD_PROCESS_SHARED，则自旋锁能被可以访问锁底层内存的线程所获取，即便那些线程属于不同的进程 - PTHREAD_PROCESS_PRIVATE，自旋锁只能被初始化该锁的进程内部的线程锁访问 - 加锁和释放锁 ![加锁和释放锁](images/c4a312d5a097628fa004e1ce54c9bf4720ecf1916b51c551ebc1f2e7b040771b.png) - pthread_spin_trylock 不能自旋 - 如果线程已经对自旋锁加锁了，但是仍然调用 pthread_spin_lock，会返回 EDEADLK 错误（或者其他错误），或者可能会永久自旋 - 不要在持有自旋锁的情况下调用会休眠的函数 - 屏障（barrier） - 屏障允许每个线程等待，直到所有的合作线程都到达某一点，然后从该点继续执行 - 初始化和反初始化 ![初始化和反初始化](images/b5d1800b51fe1905fbb0974cbbac072b8941f91ea010fea53e40ea6e33658850.png) - count 指定所有线程在继续运行之前，必须达到的线程数目 - 使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来 ![使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来](images/48f83bee857b5fed7f57213af79228967f59b73f1d53b69774cad91f168ea1df.png) - 一旦达到屏障计数值，而且线程处于非阻塞状态，屏障就可以被重用。但是除非在调用了pthread_barrier_destroy 函数之后，又调用了 pthread_barrier_init 函数对计数用另外的数进行初始化，否则屏障计数不会改变。 - 线程限制，sysconf 函数 ![线程限制，sysconf 函数](images/3fe171e3aa912bae370f7c2585bfc2986d3c62eea15c44d4720bb1a8fc0dfe55.png) - 属性 - pthread 接口通过设置与每个对象关联的不同属性来细调线程和对象之间的行为 - 通常，管理这些属性的函数都遵循相同的模式 - 每个对象与它自己类型的属性对象进行关联 - 例如，线程与线程属性关联，互斥量以互斥量属性关联 - 一个属性对象可以含有多个属性。属性对象对于应用程序来说是不透明的，需要提供相应的函数来管理属性对象 - 有初始化函数，把属性对象设置为默认值 - 有销毁属性对象的函数 - 每个属性都有一个从属性对象中获取属性值的函数 - 每个属性都有一个设置属性值的函数，属性值作为参数按值传递 - 线程属性（pthread_attr_t） - 初始化函数和反初始化函数 ![初始化函数和反初始化函数](images/3b52ad23ce3675f873fbfb6e7d0dd8f3a1c300327d4b6286ede934f8416fc444.png) - 反初始化函数会使用无效的值来初始化属性对象，因此，会导致该属性对象不可用 - 属性 ![属性](images/82e9bf172c5038b6ba76177980be9bf98eb776ecf9b28d9da76dd95881b8b633.png) - detachstate ![detachstate](images/8bad8f0a2de1056086ec1186c21b81b755dc1315c390a50c1b83e16ea5e56c3e.png) - PTHREAD_CREATE_DETACHED - 以分离状态启动线程。通常在不想知道线程的返回结果时使用 - PTHREAD_CREATE_JOINABLE - 正常启动线程 - stack ![stack](images/d45b10f01b52b535ca9d54ae86e336ef109be9bdcfc59539f1178bc25a72dd22.png) - stackaddr 被定义为栈的最低内存地址（可能是栈的“最高处”） - stacksize（不能小于 PTHREAD_STACK_MIN） ![stacksize（不能小于 PTHREAD_STACK_MIN）](images/76d488d6c7a1477004c2f0c4c2009d4db7aef40fe106f8b0ad77d3740bb72707.png) - 不用自己处理栈的分配问题，但是改变默认栈的大小 - guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小 ![guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小](images/45cfe94d6eedffd124da3cdfc9e0fffa3b68183b4a1f73b5e0e17fe418338f6a.png) - 如果修改了线程属性 stackattr，相当于设置了 guardsize = 0 - 还有一些实时相关的属性来供实时应用程序使用 - 互斥量属性（pthread_mutexattr_t） - 初始化和反初始化函数 ![初始化和反初始化函数](images/61abd645137be0f6bd30e43481a1dcd529a90aac64941a612bb7d2edcad63aeb.png) - 属性 - 进程共享属性 ![进程共享属性](images/926b40e1b4d351c335747e5a5dfa5e0cb652b3c73a9e1f976c01ad90bbf6337e.png) - PTHRAD_PROCESS_PRIVATE - 默认值 - PTHREAD_PROCESS_SHARED - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步 - 健壮属性 ![健壮属性](images/ec1e234e806d2504ad75b704e1667cbec841284f5688509a30357bd280022303.png) - 用于在多个进程间共享的互斥量 - 当持有互斥量的进程终止时，要解决互斥量状态恢复的问题 - PTHREAD_MUTEX_STALLED - 持有互斥量的进程终止时不采取动作 - PTHREAD_MUTEX_ROBUST - 当另一个进程的线程调用 pthread_mutex_lock 时返回 EOWNERDEAD，而不是 0 - 为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的 ![为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的](images/6046e99634f833a9f1bdbb72f5e1b0396e9d15eca3f4bf7c4f1eade79c158707.png) - 同时，如果没有调用此函数，但是调用了 pthread_mutex_unlock 函数，那么由于该锁而阻塞的线程会收到 ENOTRECOVERABLE （不可恢复）错误码，同时该互斥量将不再可用 - 综上，可以尝试恢复互斥量保护的数据之后，调用此函数，就可以使该互斥量正常工作 - 类型属性 ![类型属性](images/dbbbdb008c4df7136320c588b9175ba732c9cb30b3cf11d8fa627184524f2baf.png) - 控制互斥量的锁定特性 - PTHREAD_MUTEX_NORMAL - 不做任何特殊的错误检查或死锁检测 - PTHREAD_MUTEX_ERRORCHECK - 提供错误检查 - PTHREAD_MUTEX_RECURSIVE - 此互斥量类型允许同一线程在互斥量解锁之前对该互斥量进行多次加锁 - 此种互斥量维护锁的计数，在解锁次数和加锁次数不相同的情况下，不会释放 - PTHREAD_MUTEX_DEFAULT - 操作系统在实现它的时候可以把这种类型自由地映射到其他互厅量类型中的一种 - 上述类型的行为总结 ![上述类型的行为总结](images/ec70dcdfa855ce3c0ac963982fb1a0817762fe437f8c8c689d160348795dae60.png) - 不占用时解锁的含义是：一个线程对被另一个线程所加锁的互斥量进行解锁的情况 - 读写锁属性（pthread_rwlockattr_t） - 初始化与反初始化 ![初始化与反初始化](images/162cc4cfce2b5d33bf61aa66763196812f5b76711819a538a7bcef91e11357aa.png) - 属性 - 进程共享属性 ![进程共享属性](images/cce272bb6e303fed850e83aef24d63e1a9b24b9458ac5ae30d438b009f6f8214.png) - PTHRAD_PROCESS_PRIVATE - 默认值 - PTHREAD_PROCESS_SHARED - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步 - 条件变量属性 - 初始化与反初始化 ![初始化与反初始化](images/fe6a49723c4500d284a1111c5380955cc849bd3cea256fa42d3f1e8e252b5a38.png) - 属性 - 进程共享属性 ![进程共享属性](images/0d4cdc5c3463ac2bf7e6a5070f1d1dd6764663558d8f67ff3374a0223f25072e.png) - 时钟属性 ![时钟属性](images/2186a97258e40324ea84274aef6ef71496209a5b7014a8848b046c45c36d6412.png) - 控制 pthread_cond_timedwait 函数的超时参数（tspr）采用的是哪个时钟 - 合法值是时钟 ID ![合法值是时钟 ID](images/1ab58755a6b050f324d62a4d18a15ba0b2e629784c90f61146b4e9c8d5a5de72.png) - 屏障属性（pthread_barrierattr_t） - 初始化与反初始化 ![初始化与反初始化](images/1ea70104d726e4303ca0280dc602083cbde940473c1140239bdc0e16084019d9.png) - 进程共享属性 ![进程共享属性](images/d81915e7577cdc8bb5a8a2f28e430c345c19503285ac7d8129de293c4e256a0e.png) - 重入 - 如果一个函数在相同的时间点可以被多个线程安全地调用，则称该函数是线程安全的 - 支持线程安全函数的操作系统实现会在&amp;lt;unistd.h&amp;gt; 中定义符号 _POSIX_THREAD_SAFE_FUNCTIONS。应用程序也可以在sysconf 函数中传入_SC_THREAD_SAFE_FUNCTIONS 参数在运行时检查是否支持线程安全函数 - POSIX.1 中不能保证线程安全的函数 ![POSIX.1 中不能保证线程安全的函数](images/5fd6b51c2dfb73ab9273e8331a9635783fe1d583ff9c40ad43009538070cbbc4.png) - 在 Single Unix Specification 中定义的所有函数中，除了左侧图片上的函数不能保证线程安全，其他函数都保证是线程安全的 - termid 和 tmpnam 函数在参数传入空指针时并不能保证是线程安全的 - 如果参数 mbstate_t 传入的是空指针，也不能保证 wcrtomb 和 wcsrtombs 函数是线程安全的 - 替代的线程安全函数 ![替代的线程安全函数](images/5144f2f2ecddc186885661edcaf3e2c0775561139d8b1c0a92b3c5ae87e41081.png) - *_r 表示是可重入的 - 很多函数并不是线程安全的，因为它们返回的数据存放在静态的内存缓冲区中。通过修改接口，要求调用者自己提供缓冲区可以使函数变为线程安全 - POSIX.1 提供了以线程安全的方式管理 FILE 对象的方法 - 函数 ![函数](images/84be644c36a66e0108f44af82bf9e6b51018ac2ef69aef634b216c4536405924.png) - FILE 对象内部的锁是递归的（可重入的） - 如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数： ![如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数：](images/299038bb0c620e205879e0e171aed47e7ce48f87732c617ed61aeb16b32edbe6.png) - 一旦对FILE对象进行加锁，就可以在释放锁之前对这些函数进行多次调用。这样就可以多次的数据读写上分摊总的加解锁的开销 - 线程特定数据（thread-specific data） - 一个进程中的所有线程都可以访问这个进程的整个地址空间 - 除了使用寄存器以外，一个线程没有办法阻止另一个线程访问它的数据。线程特定数据也不例外。虽然底层的实现部分并不能阻止这种访问能力，但管理线程特定数据的函数可以提高线程间的数据独立性，使得线程不太容易访问到其他线程的线程特定数据 - 键 - 在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问 ![在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问](images/beb562cde4959da0a7eeb5d34c9449ecafeed7fffee3f4bdc22f6b47a0444ac7.png) - 创建的键存储在 keyp 指向的内存单元中，这个键可以被进程中的所有线程使用，但每个线程 把这个键与不同的线程特定数据地址进行关联 - 创建新键时，每个线程的数据地址设为空值 - destructor 被称为析构函数，当线程退出且该线程与该键关联的数据地址不为空时被调用。可以为 NULL - 调用顺序在线程清理函数之后 - 线程的三种终止方式都会执行析构函数 - 析构函数可能会调用另一个函数，在析构函数中也可能创建新的线程特定数据，并且把这个数据与当前的键关联起来。当所有的析构函数都调用完成之后，系统会检查是否还有非空的线程特定数据值与该键关联，如果有的话，再次调用析构函数，一直重复直到线程的所有键都为空线程特定数据值或者重复了 PTHREAD_DESTRUCTOR_ITERATIONS 定义的最大次数的尝试 - 每个操作系统可以对进程可分配的键的数量进行限制（PTHREAD_KEYS_MAX） - 取消键与线程特定数据值之间的联系 ![取消键与线程特定数据值之间的联系](images/d6ac63075316647703182a86ccf23bc959a175166ffcd3b6425959c84ca1041c.png) - 不会激活与键关联的析构函数 - 将键和线程特定数据联系起来 ![将键和线程特定数据联系起来](images/5386747fc50f02879544261454991a1d67a1a453dbd8a76af8e21359ce118209.png) - pthread_once - 只执行一次，可以解决数据竞争问题 - pthread_once_t ![pthread_once_t](images/2598999862242dcf5f39b2cfb2ecff69eb96be3685a76b9d2d35cba07b22736e.png) - pthread_once 函数 ![pthread_once 函数](images/dfc5cdbe461cd0449d6e9ae658d7c8dac6136187208245513ca891080d6b044c.png) - initflag 必须是一个非本地的变量（全局变量或者静态变量），而且必须初始化为 PTHREAD_ONCE_INIT - 取消选项 - 有 2 个线程属性并没有包含在 pthread_attr_t 中：可取消状态和可取消类型 - 调用 pthread_cancel 的线程并不等待线程终止，直到线程到达某个取消点 - 取消点事线程检查它是否被取消的一个位置，如果取消了，则按照请求行事 - POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现 ![POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现](images/84285ad67238972e88c8c4fd21ee36a0feb029c05c1a7bd08ca7759b003dcce5.png) - POSIX.1 定义的可选的取消点 ![POSIX.1 定义的可选的取消点](images/0bb86bdaf31b80da4ec572fa7985648b779baf830c6d1f319b1e826788756592.png) - 可取消状态属性 ![可取消状态属性](images/f7b0a2783e0894b885f899e1a08046985cca202663ef5af1be00ed1ab3e4c847.png) - PTHREAD_CANCEL_ENABLE，默认值 - 当在取消点收到 pthread_cancel 发出的请求时，此线程会被取消，并调用注册的线程清理函数 - PTHREAD_CANCEL_DISABLE - pthread_cancel 并不会杀死此线程，但是会将请求挂起，当线程变为 PTHREAD_CACEL_ENABLE 时就会在下一个取消点上对所有挂起的取消请求进行处理 - pthread_setcancelstate把当前的可取消状态设置为state，把原来的可取消状态存储在由 oldstate指向的内存单元，这两步是一个原子操作 - pthread_testcancel 函数用于添加自己的取消点 ![pthread_testcancel 函数用于添加自己的取消点](images/99bd0490c5a4aa6cc3800eb689a93f04266a90368d7985a0e41ef281ded34c00.png) - 调用pthread_testcancel时，如果有某个取消请求正处于挂起状态，而且取消并没有置为无效，那么线程就会被取消。但是，如果取消被置为无效，pthread_testcancel调用就没有任何效果 - 可取消类型 ![可取消类型](images/dab5c97880bab5f57541f3b340d0e303557721d20363b335a894ec21045ee3fe.png) - PTHRADCANCEL_DEFERRED - 在取消点处取消 - PTHREAD_CANCEL_ASYNCHRONOUS - 可以在任意时间取消，而不是非得遇到检查点 - 线程与信号 - 每个线程都有自己的信号屏蔽字，但是信号的处理是进程中所有线程共享的（意味着当某个线程修改了与某个信号相关的处理行为之后，则所有线程都共享这个处理行为的改变） - 进程中信号是被递送到单个线程的 - sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask ![sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask](images/e3f2506baa7c44b83bce0a876f28d3601f22eaecd167cc59617b2dd5ea58dd7e.png) - how 参数 - SIG_BLOCK - 把信号集添加到线程信号屏蔽字中 - SIG_SETMASK - 用信号集替换线程的信号屏蔽字 - SIG_UNBLOCK - 从线程信号屏蔽字中移除信号集 - 线程可以通过把set 参数设置为 NULL，并把oset参数设置为sigset_t结构的地址，来获取当前的信号屏蔽字。这种情况中的how参数会被忽略 - sigwait 等待一个或多个信号的出现 ![sigwait 等待一个或多个信号的出现](images/07014290650ac7c4464a6019cda9cfaef99abf052711c644d502dbd9e2b3cad5.png) - set 参数指定线程等待的信号集 - 返回时，signop 指向的整数将包含发送信号的数量 - 在返回之前，sigwait将从进程中移除那些处于挂起等待状态的信号。如果具体实现支持排队信号，并且信号的多个实例被挂起，那么sigwait将会移除该信号的一个实例，其他的实例还要继续排队 - 为了避免错误的行为发生，线程在调用 sigwait 之前，必须阻塞那些它正在等待的信号，否则有可能信号直接被发送给线程 - 使用 sigwait 的好处在于它可以简化信号处理，允许把异步产生的信号用同步的方式处理。 - 为了防止信号中断线程，可以把信号加到每个线程的信号屏蔽字中。然后可以安排专用线程处理 信号。 - 这些专用线程可以进行函数调用，不需要担心在信号处理程序中调用哪些函数是安全的，因为这些函数调用来自正常的线程上下文，而非会中断线程正常执行的传统信号处理程序 - 如果多个线程在sigwait的调用中因等待同一个信号而阻塞，那么在信号递送的时候，就只有一个线程可以从 sigwait 中返回 - 如果一个信号被捕获（例如进程通过使用 sigaction建立了一个信号处理程序），而且一个线程正在sigwait调用中等待同一信号，那么这时将由操作系统实现来决定以何种方式递送信号。操作系统实现可以让sigwait返回，也可以激活信号处理程序，但这两种情况不会同时发生 - pthread_kill 用于将信号发送给线程 ![pthread_kill 用于将信号发送给线程](images/396111081c29abd0d07862fc1317b4b67b94b6d417b465abff4a6e43cbde747f.png) - 可以传一个 0 值的 signo 来检查线程是否存在 - 如果信号的默认处理动作是终止该进程，那么把信号传递给某个线程仍然会杀死整个进程 - 闹钟定时器是进程资源，并且所有的线程共享相同的闹钟。所以，进程中的多个线程不可能互不干扰（或互不合作）地使用闹钟定时器 - 新建线程会继承当前线程的信号屏蔽字 - 线程与 fork - 如果父进程包含一个以上的线程，子进程在 fork 返回后，如果不是紧接着调用 exec，就需要清理锁状态（从父进程的地址空间中继承而来） - 在子进程中，只有一个线程。此线程是父进程中调用 fork 的线程的副本构成的 - 如果父进程中的该线程持有锁，子进程同样持有这些锁，这导致了问题：子进程中的线程没有办法知道它占有了哪些锁、需要释放哪些锁 - 如果 fork 之后立马调用 exec 则不会有任何问题 - 为了解决这个问题，在 fork 返回和在子进程调用一个 exec 函数之间，子线程只能调用异步信号安全的函数 - 要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序 ![要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序](images/1a58ea0198774dd8d306e0bf1dddcf63079cc32571352363d89e031d2cdf0c08.png) - prepare 处理程序有父进程在 fork 创建子进程前调用 - 任务是对父进程中定义的所有锁进行加锁 - parent 处理程序在 fork 创建子进程之后，返回之前在父进程上下文调用 - 任务是对 prepare 获取的所有锁进行解锁 - child 处理程序在 fork 返回之前在子进程的上下文中调用 - 释放 prepare 处理程序获取的所有锁 - 存在一些不足之处，只能在有限情况下使用： - 没有很好的办法对较复杂的同步对象（如条件变量或者屏障）进行状态的重新初始化 - 某些错误检查的互斥量实现在child fork处理程序试图对被父进程加锁的互斥量进行解锁时会产生错误 - 递归互斥量不能在 child fork 处理程序中清理，因为没有办法确定该互斥量被加锁的次数 - 如果子进程只允许调用异步信号安全的函数，child fork 处理程序就不可能清理同步对象， 因为用于操作清理的所有函数都不是异步信号安全的。实际的问题是同步对象在某个线程调用 fork 时可能处于中间状态，除非同步对象处于一致状态，否则无法被清理 - 如果应用程序在信号处理程序中调用了fork（这是合法的，因为 fork 本身是异步信号安全的)，pthread_atfork 注册的 fork 处理程序只能调用异步信号安全的函数，否则结果将是未定义的">
+  <meta property="og:locale" content="zh_cn">
+  <meta property="og:type" content="website">
+
+
+  <meta itemprop="name" content="线程">
+  <meta itemprop="description" content="--- markmap: initialExpandLevel: 2 spacingVertical: 30 spacingHorizontal: 180 --- # 线程 - 线程标识 - 每个线程都有一个 ID，但是只有在具体的进程上下文中才有意义 - 线程 ID 用 pthread_t 数据类型进行表示 - pthread_self 用来获取线程自身的 ID ![pthread_self 用来获取线程自身的 ID](images/151f02069be97a1a09a685fbfa7407bbbee3f2d6a0475ff83142e93427fd8eb4.png) - pthread_equal 用来判断两个线程 ID 是否相同 ![pthread_equal 用来判断两个线程 ID 是否相同](images/7c0f7d6cc50b5a247b409b0300f4f241659542394a96673e25bae8bfd1e3a66d.png) - 线程创建 - pthread_create ![pthread_create](images/c7535ccafab24e9e7ec3180d6816f9ce32c9d592bf4fe5522865f64fd2b31a1f.png) - 不会设置 errno，而是直接返回错误码 - 当 pthread_create 成功返回时，tidp 包含了新创建线程的线程 ID - 线程属性可以为 NULL - 新创建的线程从 start_rtn 函数的地址开始运行 - 如果向 start_rtn 函数传递的参数不止一个，那么需要把这些参数放到一个结构中，然后把这个结构的地址作为 arg 参数传入 - 线程终止 - 如果进程中的任意线程调用了exit、_Exit或者_exit，那么整个进程就会终止 - 单个线程可以通过 3 中方式退出 - 从 start_rtn 函数返回，其返回值是线程的退出码 - 线程可以被同一进程中的其他线程取消 - pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消 ![pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消](images/382281fe728836fd81baaf08c12e6972e70c4c569d75c3739995ff60981f3bea.png) - 调用线程不会等待 - 线程可以安排它退出时需要调用的函数，这样的函数被称为线程清理处理程序（thread cleanup handler），一个线程可以建立多个清理处理程序，这些函数被存储在栈中，所以执行顺序与注册顺序相反 - pthread_cleanup_push 和 pthread_cleanup_pop 函数 ![pthread_cleanup_push 和 pthread_cleanup_pop 函数](images/32410aaabe4bfe58eaa08f6c221fa58c321f91b6f45b2a0c12e1690f2d9b6398.png) - pthread_cleanup_pop 函数中的 execute 参数设置为 0， 则在删除该清理函数之前，不执行该清理函数，如果为非零值，则执行。 - 注意：当线程从 start_rtn 返回而终止线程时线程不会调用线程处理程序，除非调用 pthread_exit 或者响应取消请求 - 线程调用 pthread_exit ![线程调用 pthread_exit](images/fda7a6c531d56e8af13b945c72b01eb6b59fc38a731ae3fe9d11c419d3be0781.png) - rval_ptr - 指向线程返回值的指针 - pthread_join ![pthread_join](images/38ae5fc4b3852cf7b50190e1d1e0a789b13b5b7fd383be44506dc60f37bc9aca.png) - 调用线程将一直阻塞，直到指定的线程终止 - 可以根据 rval_ptr 来判断线程是如何终止的 - *rval_ptr = PTHREAD_CANCELED，线程被取消 - *rval_ptr = 返回码，线程调用 pthread_exit 或者从 start_rtn 函数中返回 - 调用 pthread_join 自动把线程置于分离状态，如果线程已经处于分离状态，则调用失败， errno = EINVAL - 如果对线程返回值不感兴趣，则可以将 rval_ptr 设置 NULL - 在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态： ![在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态：](images/a928fa87f71f4595fe2b5944441cca8e5bb3bf730818365ee4de1ced2c476ab1.png) - 线程和进程的原语比较 ![线程和进程的原语比较](images/1e0139258ae4e18f25221150c4d1245cacdeb7fb9cfe3856c4a00052b3b8c8e8.png) - 线程同步 - 互斥量（mutex） - 可以确保同一时间只有一个线程访问数据 - 对互斥量加锁之后，任何其他尝试再次对互斥量加锁的线程都会被阻塞，直到当前线程释放该互斥锁。 - 如果释放互斥量时有一个以上的线程阻塞，那么在该锁上阻塞的所有线程都会被唤醒，最先可运行的线程就会获得该锁 - 用 pthread_mutex_t 类型来表示互斥量 - 在使用之前，需要对它进行初始化 - 如果 mutex 是静态的，可以将其赋值为 PTHREAD_MUTEX_INITISLIZER - 如果 mutex 不是静态的，可以调用 pthread_mutex_init 来进行初始化 - 如果 mutex 是动态分配的（通过 malloc），则还需要在释放内存时调用 pthread_mutex_destory - 对互斥量加锁和解锁 ![对互斥量加锁和解锁](images/becb196de910641402ae853cd3923cc543f87bab51e98b10d68e42bc045445fd.png) - 如果不希望线程被阻塞，调用 pthread_mutex_trylock,如何返回 0，则说明获取锁成功，如果返回 EBUSY，则说明不能获取锁 - pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间 ![pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间](images/4d8dec1defedd1b6b1443dc372209ca3f767ea34e8c1810ec54bcab2838a267d.png) - 指定的时间值是绝对时间，而不是相对时间 - 读写锁 （reader-writer lock） - 也被称为共享互斥锁（shared-exclusive lock） - 读写锁有三种状态 - 读模式下加锁状态 - 所有以读模式加锁的线程都可以获得该锁，但是以写模式加锁的线程会被阻塞，直到所有线程都释放了他们的读锁 - 一般情况下，当有一个尝试获得写锁的线程被阻塞之后，通常会阻塞随后的尝试获取读锁的线程，避免读锁长时间占用，而等待的写锁长时间得不到满足 - 写模式下加锁状态 - 在这个锁被解锁之前，所有试图对这个锁加锁的线程都会被阻塞 - 不加锁状态 - 一次只有一个线程可以占有写模式的读写锁，但是多个线程可以同时占有读模式的读写锁 - 读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁 ![读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁](images/a14a0b3c29ec463a681dbe4fb89449d3771281d15e832a334846488fcc045804.png) - 加锁和释放锁 ![加锁和释放锁](images/12e9bedae75a4a68e8bc91cb91b81c30287d5b111caf44b32144e6dc945b2d6e.png) - 尝试获取锁，如果没有获取到锁，会返回 EBUSY ![尝试获取锁，如果没有获取到锁，会返回 EBUSY](images/eb882550bad129ef54e52379bb463eb32c98882bbc277b3c9246365bd0011e76.png) - 带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT ![带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT](images/f458dc16b0a382b4125d1d8fca9b6df7a6aa99a80e52f2ac6c10b82d06ede999.png) - 超时指定的是绝对时间，而不是相对时间 - 条件变量 - 条件变量与互斥量一起使用时，允许线程以无竞争的方式等待特定的条件发生 - 使用 pthread_cond_t 来表示条件变量 - 在使用条件变量之前必须对其进行初始化 - 如果是静态分配的条件变量，可以对其赋值为 PTHREAD_COND_INITIALIZER - 如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数： ![如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数：](images/6999882a179a765d5dd2c916b411bdcc427be7d6ec3ac6d02cd8efbe8952482d.png) - 在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化 ![在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化](images/461649ae1bf17454c1d4a3217a20e8e7adece40f29aceedda13cbdb05c44d306.png) - 等待条件变量改变： ![等待条件变量改变：](images/9cfce4cdcd2b408e2e76c501dc4fe329f43da668f3b69398ec89fd952ea27cc1.png) - 传递给这两个函数的 mutex 必须已经处于锁住的状态（这主要是确保进行条件判断的时候没有其他线程修改条件），如果没有锁住 mutex，则可能进行条件判断不满足后，条件变量改变，而该变量刚好满足，但是此时该线程已经阻塞，故而不会接受到条件变量改变的信号 - 这两个函数会自动将调用线程放在等待条件的线程列表上。然后对互斥量解锁（确保其他线程可以更改 mutex 保护的共享数据） - pthread_cond_wait 返回时，会将 mutex 重新恢复到锁住的状态 - 通知条件变量已经改变： ![通知条件变量已经改变：](images/2f394d9a611c1e24f53f49cac69573fa9e22b283811b47590efff4fe63b4b3d9.png) - pthread_cond_signal 唤醒一个等待该条件的线程 - pthread_cond_broadcast 唤醒等待该条件的所有线程 - 自旋锁 - 与互斥量相似，但是不通过休眠来使线程等待，而是一直处于忙等状态（自旋） - 适用于：锁被持有的时间短，而且线程不希望在重新调度上花费太多的成本 - 初始化和反初始化 ![初始化和反初始化](images/163b17cde25288fada25d85d50e6fb9b1dadc15d75a352ccf91e303ddc43aad9.png) - pshared 表示进程共享属性，表明自旋锁是如何获取的 - PTHREAD_PROCESS_SHARED，则自旋锁能被可以访问锁底层内存的线程所获取，即便那些线程属于不同的进程 - PTHREAD_PROCESS_PRIVATE，自旋锁只能被初始化该锁的进程内部的线程锁访问 - 加锁和释放锁 ![加锁和释放锁](images/c4a312d5a097628fa004e1ce54c9bf4720ecf1916b51c551ebc1f2e7b040771b.png) - pthread_spin_trylock 不能自旋 - 如果线程已经对自旋锁加锁了，但是仍然调用 pthread_spin_lock，会返回 EDEADLK 错误（或者其他错误），或者可能会永久自旋 - 不要在持有自旋锁的情况下调用会休眠的函数 - 屏障（barrier） - 屏障允许每个线程等待，直到所有的合作线程都到达某一点，然后从该点继续执行 - 初始化和反初始化 ![初始化和反初始化](images/b5d1800b51fe1905fbb0974cbbac072b8941f91ea010fea53e40ea6e33658850.png) - count 指定所有线程在继续运行之前，必须达到的线程数目 - 使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来 ![使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来](images/48f83bee857b5fed7f57213af79228967f59b73f1d53b69774cad91f168ea1df.png) - 一旦达到屏障计数值，而且线程处于非阻塞状态，屏障就可以被重用。但是除非在调用了pthread_barrier_destroy 函数之后，又调用了 pthread_barrier_init 函数对计数用另外的数进行初始化，否则屏障计数不会改变。 - 线程限制，sysconf 函数 ![线程限制，sysconf 函数](images/3fe171e3aa912bae370f7c2585bfc2986d3c62eea15c44d4720bb1a8fc0dfe55.png) - 属性 - pthread 接口通过设置与每个对象关联的不同属性来细调线程和对象之间的行为 - 通常，管理这些属性的函数都遵循相同的模式 - 每个对象与它自己类型的属性对象进行关联 - 例如，线程与线程属性关联，互斥量以互斥量属性关联 - 一个属性对象可以含有多个属性。属性对象对于应用程序来说是不透明的，需要提供相应的函数来管理属性对象 - 有初始化函数，把属性对象设置为默认值 - 有销毁属性对象的函数 - 每个属性都有一个从属性对象中获取属性值的函数 - 每个属性都有一个设置属性值的函数，属性值作为参数按值传递 - 线程属性（pthread_attr_t） - 初始化函数和反初始化函数 ![初始化函数和反初始化函数](images/3b52ad23ce3675f873fbfb6e7d0dd8f3a1c300327d4b6286ede934f8416fc444.png) - 反初始化函数会使用无效的值来初始化属性对象，因此，会导致该属性对象不可用 - 属性 ![属性](images/82e9bf172c5038b6ba76177980be9bf98eb776ecf9b28d9da76dd95881b8b633.png) - detachstate ![detachstate](images/8bad8f0a2de1056086ec1186c21b81b755dc1315c390a50c1b83e16ea5e56c3e.png) - PTHREAD_CREATE_DETACHED - 以分离状态启动线程。通常在不想知道线程的返回结果时使用 - PTHREAD_CREATE_JOINABLE - 正常启动线程 - stack ![stack](images/d45b10f01b52b535ca9d54ae86e336ef109be9bdcfc59539f1178bc25a72dd22.png) - stackaddr 被定义为栈的最低内存地址（可能是栈的“最高处”） - stacksize（不能小于 PTHREAD_STACK_MIN） ![stacksize（不能小于 PTHREAD_STACK_MIN）](images/76d488d6c7a1477004c2f0c4c2009d4db7aef40fe106f8b0ad77d3740bb72707.png) - 不用自己处理栈的分配问题，但是改变默认栈的大小 - guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小 ![guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小](images/45cfe94d6eedffd124da3cdfc9e0fffa3b68183b4a1f73b5e0e17fe418338f6a.png) - 如果修改了线程属性 stackattr，相当于设置了 guardsize = 0 - 还有一些实时相关的属性来供实时应用程序使用 - 互斥量属性（pthread_mutexattr_t） - 初始化和反初始化函数 ![初始化和反初始化函数](images/61abd645137be0f6bd30e43481a1dcd529a90aac64941a612bb7d2edcad63aeb.png) - 属性 - 进程共享属性 ![进程共享属性](images/926b40e1b4d351c335747e5a5dfa5e0cb652b3c73a9e1f976c01ad90bbf6337e.png) - PTHRAD_PROCESS_PRIVATE - 默认值 - PTHREAD_PROCESS_SHARED - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步 - 健壮属性 ![健壮属性](images/ec1e234e806d2504ad75b704e1667cbec841284f5688509a30357bd280022303.png) - 用于在多个进程间共享的互斥量 - 当持有互斥量的进程终止时，要解决互斥量状态恢复的问题 - PTHREAD_MUTEX_STALLED - 持有互斥量的进程终止时不采取动作 - PTHREAD_MUTEX_ROBUST - 当另一个进程的线程调用 pthread_mutex_lock 时返回 EOWNERDEAD，而不是 0 - 为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的 ![为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的](images/6046e99634f833a9f1bdbb72f5e1b0396e9d15eca3f4bf7c4f1eade79c158707.png) - 同时，如果没有调用此函数，但是调用了 pthread_mutex_unlock 函数，那么由于该锁而阻塞的线程会收到 ENOTRECOVERABLE （不可恢复）错误码，同时该互斥量将不再可用 - 综上，可以尝试恢复互斥量保护的数据之后，调用此函数，就可以使该互斥量正常工作 - 类型属性 ![类型属性](images/dbbbdb008c4df7136320c588b9175ba732c9cb30b3cf11d8fa627184524f2baf.png) - 控制互斥量的锁定特性 - PTHREAD_MUTEX_NORMAL - 不做任何特殊的错误检查或死锁检测 - PTHREAD_MUTEX_ERRORCHECK - 提供错误检查 - PTHREAD_MUTEX_RECURSIVE - 此互斥量类型允许同一线程在互斥量解锁之前对该互斥量进行多次加锁 - 此种互斥量维护锁的计数，在解锁次数和加锁次数不相同的情况下，不会释放 - PTHREAD_MUTEX_DEFAULT - 操作系统在实现它的时候可以把这种类型自由地映射到其他互厅量类型中的一种 - 上述类型的行为总结 ![上述类型的行为总结](images/ec70dcdfa855ce3c0ac963982fb1a0817762fe437f8c8c689d160348795dae60.png) - 不占用时解锁的含义是：一个线程对被另一个线程所加锁的互斥量进行解锁的情况 - 读写锁属性（pthread_rwlockattr_t） - 初始化与反初始化 ![初始化与反初始化](images/162cc4cfce2b5d33bf61aa66763196812f5b76711819a538a7bcef91e11357aa.png) - 属性 - 进程共享属性 ![进程共享属性](images/cce272bb6e303fed850e83aef24d63e1a9b24b9458ac5ae30d438b009f6f8214.png) - PTHRAD_PROCESS_PRIVATE - 默认值 - PTHREAD_PROCESS_SHARED - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步 - 条件变量属性 - 初始化与反初始化 ![初始化与反初始化](images/fe6a49723c4500d284a1111c5380955cc849bd3cea256fa42d3f1e8e252b5a38.png) - 属性 - 进程共享属性 ![进程共享属性](images/0d4cdc5c3463ac2bf7e6a5070f1d1dd6764663558d8f67ff3374a0223f25072e.png) - 时钟属性 ![时钟属性](images/2186a97258e40324ea84274aef6ef71496209a5b7014a8848b046c45c36d6412.png) - 控制 pthread_cond_timedwait 函数的超时参数（tspr）采用的是哪个时钟 - 合法值是时钟 ID ![合法值是时钟 ID](images/1ab58755a6b050f324d62a4d18a15ba0b2e629784c90f61146b4e9c8d5a5de72.png) - 屏障属性（pthread_barrierattr_t） - 初始化与反初始化 ![初始化与反初始化](images/1ea70104d726e4303ca0280dc602083cbde940473c1140239bdc0e16084019d9.png) - 进程共享属性 ![进程共享属性](images/d81915e7577cdc8bb5a8a2f28e430c345c19503285ac7d8129de293c4e256a0e.png) - 重入 - 如果一个函数在相同的时间点可以被多个线程安全地调用，则称该函数是线程安全的 - 支持线程安全函数的操作系统实现会在&amp;lt;unistd.h&amp;gt; 中定义符号 _POSIX_THREAD_SAFE_FUNCTIONS。应用程序也可以在sysconf 函数中传入_SC_THREAD_SAFE_FUNCTIONS 参数在运行时检查是否支持线程安全函数 - POSIX.1 中不能保证线程安全的函数 ![POSIX.1 中不能保证线程安全的函数](images/5fd6b51c2dfb73ab9273e8331a9635783fe1d583ff9c40ad43009538070cbbc4.png) - 在 Single Unix Specification 中定义的所有函数中，除了左侧图片上的函数不能保证线程安全，其他函数都保证是线程安全的 - termid 和 tmpnam 函数在参数传入空指针时并不能保证是线程安全的 - 如果参数 mbstate_t 传入的是空指针，也不能保证 wcrtomb 和 wcsrtombs 函数是线程安全的 - 替代的线程安全函数 ![替代的线程安全函数](images/5144f2f2ecddc186885661edcaf3e2c0775561139d8b1c0a92b3c5ae87e41081.png) - *_r 表示是可重入的 - 很多函数并不是线程安全的，因为它们返回的数据存放在静态的内存缓冲区中。通过修改接口，要求调用者自己提供缓冲区可以使函数变为线程安全 - POSIX.1 提供了以线程安全的方式管理 FILE 对象的方法 - 函数 ![函数](images/84be644c36a66e0108f44af82bf9e6b51018ac2ef69aef634b216c4536405924.png) - FILE 对象内部的锁是递归的（可重入的） - 如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数： ![如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数：](images/299038bb0c620e205879e0e171aed47e7ce48f87732c617ed61aeb16b32edbe6.png) - 一旦对FILE对象进行加锁，就可以在释放锁之前对这些函数进行多次调用。这样就可以多次的数据读写上分摊总的加解锁的开销 - 线程特定数据（thread-specific data） - 一个进程中的所有线程都可以访问这个进程的整个地址空间 - 除了使用寄存器以外，一个线程没有办法阻止另一个线程访问它的数据。线程特定数据也不例外。虽然底层的实现部分并不能阻止这种访问能力，但管理线程特定数据的函数可以提高线程间的数据独立性，使得线程不太容易访问到其他线程的线程特定数据 - 键 - 在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问 ![在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问](images/beb562cde4959da0a7eeb5d34c9449ecafeed7fffee3f4bdc22f6b47a0444ac7.png) - 创建的键存储在 keyp 指向的内存单元中，这个键可以被进程中的所有线程使用，但每个线程 把这个键与不同的线程特定数据地址进行关联 - 创建新键时，每个线程的数据地址设为空值 - destructor 被称为析构函数，当线程退出且该线程与该键关联的数据地址不为空时被调用。可以为 NULL - 调用顺序在线程清理函数之后 - 线程的三种终止方式都会执行析构函数 - 析构函数可能会调用另一个函数，在析构函数中也可能创建新的线程特定数据，并且把这个数据与当前的键关联起来。当所有的析构函数都调用完成之后，系统会检查是否还有非空的线程特定数据值与该键关联，如果有的话，再次调用析构函数，一直重复直到线程的所有键都为空线程特定数据值或者重复了 PTHREAD_DESTRUCTOR_ITERATIONS 定义的最大次数的尝试 - 每个操作系统可以对进程可分配的键的数量进行限制（PTHREAD_KEYS_MAX） - 取消键与线程特定数据值之间的联系 ![取消键与线程特定数据值之间的联系](images/d6ac63075316647703182a86ccf23bc959a175166ffcd3b6425959c84ca1041c.png) - 不会激活与键关联的析构函数 - 将键和线程特定数据联系起来 ![将键和线程特定数据联系起来](images/5386747fc50f02879544261454991a1d67a1a453dbd8a76af8e21359ce118209.png) - pthread_once - 只执行一次，可以解决数据竞争问题 - pthread_once_t ![pthread_once_t](images/2598999862242dcf5f39b2cfb2ecff69eb96be3685a76b9d2d35cba07b22736e.png) - pthread_once 函数 ![pthread_once 函数](images/dfc5cdbe461cd0449d6e9ae658d7c8dac6136187208245513ca891080d6b044c.png) - initflag 必须是一个非本地的变量（全局变量或者静态变量），而且必须初始化为 PTHREAD_ONCE_INIT - 取消选项 - 有 2 个线程属性并没有包含在 pthread_attr_t 中：可取消状态和可取消类型 - 调用 pthread_cancel 的线程并不等待线程终止，直到线程到达某个取消点 - 取消点事线程检查它是否被取消的一个位置，如果取消了，则按照请求行事 - POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现 ![POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现](images/84285ad67238972e88c8c4fd21ee36a0feb029c05c1a7bd08ca7759b003dcce5.png) - POSIX.1 定义的可选的取消点 ![POSIX.1 定义的可选的取消点](images/0bb86bdaf31b80da4ec572fa7985648b779baf830c6d1f319b1e826788756592.png) - 可取消状态属性 ![可取消状态属性](images/f7b0a2783e0894b885f899e1a08046985cca202663ef5af1be00ed1ab3e4c847.png) - PTHREAD_CANCEL_ENABLE，默认值 - 当在取消点收到 pthread_cancel 发出的请求时，此线程会被取消，并调用注册的线程清理函数 - PTHREAD_CANCEL_DISABLE - pthread_cancel 并不会杀死此线程，但是会将请求挂起，当线程变为 PTHREAD_CACEL_ENABLE 时就会在下一个取消点上对所有挂起的取消请求进行处理 - pthread_setcancelstate把当前的可取消状态设置为state，把原来的可取消状态存储在由 oldstate指向的内存单元，这两步是一个原子操作 - pthread_testcancel 函数用于添加自己的取消点 ![pthread_testcancel 函数用于添加自己的取消点](images/99bd0490c5a4aa6cc3800eb689a93f04266a90368d7985a0e41ef281ded34c00.png) - 调用pthread_testcancel时，如果有某个取消请求正处于挂起状态，而且取消并没有置为无效，那么线程就会被取消。但是，如果取消被置为无效，pthread_testcancel调用就没有任何效果 - 可取消类型 ![可取消类型](images/dab5c97880bab5f57541f3b340d0e303557721d20363b335a894ec21045ee3fe.png) - PTHRADCANCEL_DEFERRED - 在取消点处取消 - PTHREAD_CANCEL_ASYNCHRONOUS - 可以在任意时间取消，而不是非得遇到检查点 - 线程与信号 - 每个线程都有自己的信号屏蔽字，但是信号的处理是进程中所有线程共享的（意味着当某个线程修改了与某个信号相关的处理行为之后，则所有线程都共享这个处理行为的改变） - 进程中信号是被递送到单个线程的 - sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask ![sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask](images/e3f2506baa7c44b83bce0a876f28d3601f22eaecd167cc59617b2dd5ea58dd7e.png) - how 参数 - SIG_BLOCK - 把信号集添加到线程信号屏蔽字中 - SIG_SETMASK - 用信号集替换线程的信号屏蔽字 - SIG_UNBLOCK - 从线程信号屏蔽字中移除信号集 - 线程可以通过把set 参数设置为 NULL，并把oset参数设置为sigset_t结构的地址，来获取当前的信号屏蔽字。这种情况中的how参数会被忽略 - sigwait 等待一个或多个信号的出现 ![sigwait 等待一个或多个信号的出现](images/07014290650ac7c4464a6019cda9cfaef99abf052711c644d502dbd9e2b3cad5.png) - set 参数指定线程等待的信号集 - 返回时，signop 指向的整数将包含发送信号的数量 - 在返回之前，sigwait将从进程中移除那些处于挂起等待状态的信号。如果具体实现支持排队信号，并且信号的多个实例被挂起，那么sigwait将会移除该信号的一个实例，其他的实例还要继续排队 - 为了避免错误的行为发生，线程在调用 sigwait 之前，必须阻塞那些它正在等待的信号，否则有可能信号直接被发送给线程 - 使用 sigwait 的好处在于它可以简化信号处理，允许把异步产生的信号用同步的方式处理。 - 为了防止信号中断线程，可以把信号加到每个线程的信号屏蔽字中。然后可以安排专用线程处理 信号。 - 这些专用线程可以进行函数调用，不需要担心在信号处理程序中调用哪些函数是安全的，因为这些函数调用来自正常的线程上下文，而非会中断线程正常执行的传统信号处理程序 - 如果多个线程在sigwait的调用中因等待同一个信号而阻塞，那么在信号递送的时候，就只有一个线程可以从 sigwait 中返回 - 如果一个信号被捕获（例如进程通过使用 sigaction建立了一个信号处理程序），而且一个线程正在sigwait调用中等待同一信号，那么这时将由操作系统实现来决定以何种方式递送信号。操作系统实现可以让sigwait返回，也可以激活信号处理程序，但这两种情况不会同时发生 - pthread_kill 用于将信号发送给线程 ![pthread_kill 用于将信号发送给线程](images/396111081c29abd0d07862fc1317b4b67b94b6d417b465abff4a6e43cbde747f.png) - 可以传一个 0 值的 signo 来检查线程是否存在 - 如果信号的默认处理动作是终止该进程，那么把信号传递给某个线程仍然会杀死整个进程 - 闹钟定时器是进程资源，并且所有的线程共享相同的闹钟。所以，进程中的多个线程不可能互不干扰（或互不合作）地使用闹钟定时器 - 新建线程会继承当前线程的信号屏蔽字 - 线程与 fork - 如果父进程包含一个以上的线程，子进程在 fork 返回后，如果不是紧接着调用 exec，就需要清理锁状态（从父进程的地址空间中继承而来） - 在子进程中，只有一个线程。此线程是父进程中调用 fork 的线程的副本构成的 - 如果父进程中的该线程持有锁，子进程同样持有这些锁，这导致了问题：子进程中的线程没有办法知道它占有了哪些锁、需要释放哪些锁 - 如果 fork 之后立马调用 exec 则不会有任何问题 - 为了解决这个问题，在 fork 返回和在子进程调用一个 exec 函数之间，子线程只能调用异步信号安全的函数 - 要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序 ![要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序](images/1a58ea0198774dd8d306e0bf1dddcf63079cc32571352363d89e031d2cdf0c08.png) - prepare 处理程序有父进程在 fork 创建子进程前调用 - 任务是对父进程中定义的所有锁进行加锁 - parent 处理程序在 fork 创建子进程之后，返回之前在父进程上下文调用 - 任务是对 prepare 获取的所有锁进行解锁 - child 处理程序在 fork 返回之前在子进程的上下文中调用 - 释放 prepare 处理程序获取的所有锁 - 存在一些不足之处，只能在有限情况下使用： - 没有很好的办法对较复杂的同步对象（如条件变量或者屏障）进行状态的重新初始化 - 某些错误检查的互斥量实现在child fork处理程序试图对被父进程加锁的互斥量进行解锁时会产生错误 - 递归互斥量不能在 child fork 处理程序中清理，因为没有办法确定该互斥量被加锁的次数 - 如果子进程只允许调用异步信号安全的函数，child fork 处理程序就不可能清理同步对象， 因为用于操作清理的所有函数都不是异步信号安全的。实际的问题是同步对象在某个线程调用 fork 时可能处于中间状态，除非同步对象处于一致状态，否则无法被清理 - 如果应用程序在信号处理程序中调用了fork（这是合法的，因为 fork 本身是异步信号安全的)，pthread_atfork 注册的 fork 处理程序只能调用异步信号安全的函数，否则结果将是未定义的">
+  <meta itemprop="wordCount" content="918">
+
+<title>线程 | Cline&#39;s Blog</title>
+<link rel="icon" href="/favicon.png" >
+<link rel="manifest" href="/manifest.json">
+<link rel="canonical" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/">
+<link rel="stylesheet" href="/book.min.f33e2fcae268b3e38e7ce51bd3fc7e55dfb8a73923461855109e1b22515a3cf6.css" integrity="sha256-8z4vyuJos&#43;OOfOUb0/x&#43;Vd&#43;4pzkjRhhVEJ4bIlFaPPY=" crossorigin="anonymous">
+
+
+  <script defer src="/fuse.min.js"></script>
+  <script defer src="/en.search.min.b3b1dff44933039d6756819b1a5cd68b668c8285eaf150d2481af3e3307ecb08.js" integrity="sha256-s7Hf9EkzA51nVoGbGlzWi2aMgoXq8VDSSBrz4zB&#43;ywg=" crossorigin="anonymous"></script>
+
+
+<link rel="alternate" type="application/rss+xml" href="https://cline0.github.io/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/index.xml" title="Cline's Blog" />
+
+  <link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+<script defer
+src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+onload="renderMathInElement(document.body,{
+  delimiters: [
+    {left: '$$', right: '$$', display: true},
+    {left: '$', right: '$', display: false},
+    {left: '\\(', right: '\\)', display: false},
+    {left: '\\[', right: '\\]', display: true}
+  ]
+});"></script>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/markmap-toolbar@0.18.12/dist/style.css">
+
+<script>
+  window.markmap = window.markmap || {};
+  window.markmap.autoLoader = Object.assign(
+    {},
+    window.markmap.autoLoader || {},
+    { manual: true }
+  );
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/markmap-autoloader@0.18.12"></script>
+<script>
+  (function () {
+    function convertMarkmapBlocks() {
+      var codeBlocks = document.querySelectorAll('pre > code.language-markmap');
+      codeBlocks.forEach(function (code) {
+        var pre = code.parentElement;
+        if (!pre || pre.dataset.markmap === 'converted') return;
+        var wrapper = document.createElement('div');
+        wrapper.className = 'markmap';
+        wrapper.textContent = code.textContent || '';
+        pre.dataset.markmap = 'converted';
+        pre.replaceWith(wrapper);
+      });
+    }
+
+    function renderMarkmaps() {
+      if (window.markmap &&
+          window.markmap.autoLoader &&
+          typeof window.markmap.autoLoader.renderAll === 'function') {
+        window.markmap.autoLoader.renderAll();
+      } else {
+        window.requestAnimationFrame(renderMarkmaps);
+      }
+    }
+
+    function initMarkmap() {
+      convertMarkmapBlocks();
+      renderMarkmaps();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initMarkmap);
+    } else {
+      initMarkmap();
+    }
+  })();
+</script>
+
+<style>
+pre > code.language-markmap {
+  display: none;
+}
+.markmap {
+  min-height: var(--markmap-min-height, 420px);
+}
+.markmap svg.markmap {
+  min-height: inherit;
+  width: 100%;
+  height: 100%;
+}
+.markmap img {
+  max-width: 420px;
+  max-height: 280px;
+  width: auto;
+  height: auto;
+}
+svg.markmap text {
+  fill: var(--body-font-color, #e9ecef);
+}
+svg.markmap foreignObject,
+svg.markmap foreignObject div {
+  color: var(--body-font-color, #e9ecef) !important;
+  fill: var(--body-font-color, #e9ecef) !important;
+}
+svg.markmap .markmap-foreign {
+  color: var(--body-font-color, #e9ecef) !important;
+}
+</style>
+
+
+</head>
+<body dir="ltr" class="book-kind-section book-type-docs">
+  <input type="checkbox" class="hidden toggle" id="menu-control" />
+  <input type="checkbox" class="hidden toggle" id="toc-control" />
+  <main class="container flex">
+    
+<aside class="book-menu">
+  <div class="book-menu-content">
+    
+  <nav>
+<h2 class="book-brand">
+  <a class="flex align-center" href="/"><span>Cline&#39;s Blog</span>
+  </a>
+</h2>
+
+
+<div class="book-search hidden">
+  <input id="book-search-input" type="text" 
+    placeholder="Search"
+    aria-label="Search"
+    maxlength="64" data-hotkeys="s/" />
+  <div class="book-search-spinner hidden"></div>
+  <ul id="book-search-results"></ul>
+</div>
+<script>document.querySelector(".book-search").classList.remove("hidden")</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c789560c5059a6ac73733d4781efdb32" class="toggle"  />
+    <label for="section-c789560c5059a6ac73733d4781efdb32" class="flex">
+      <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/" class="">
+        数据结构与算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-29655e2c0d4dc28f7de3eddc246b74a8" class="toggle"  />
+    <label for="section-29655e2c0d4dc28f7de3eddc246b74a8" class="flex">
+      <a role="button" class="">
+        算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-419514e3842fef1c4f9a7bd9fbafd85d" class="toggle"  />
+    <label for="section-419514e3842fef1c4f9a7bd9fbafd85d" class="flex">
+      <a role="button" class="">
+        排序算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E6%8F%92%E5%85%A5%E6%8E%92%E5%BA%8F/" class="">
+      插入排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E9%80%89%E6%8B%A9%E6%8E%92%E5%BA%8F/" class="">
+      选择排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%86%92%E6%B3%A1%E6%8E%92%E5%BA%8F/" class="">
+      冒泡排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BD%92%E5%B9%B6%E6%8E%92%E5%BA%8F/" class="">
+      归并排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%B8%8C%E5%B0%94%E6%8E%92%E5%BA%8F/" class="">
+      希尔排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%A0%86%E6%8E%92%E5%BA%8F/" class="">
+      堆排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E5%BF%AB%E9%80%9F%E6%8E%92%E5%BA%8F/" class="">
+      快速排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f3a690d587b5154a4be0b506bfa14778" class="toggle"  />
+    <label for="section-f3a690d587b5154a4be0b506bfa14778" class="flex">
+      <a role="button" class="">
+        线性时间排序</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E6%A1%B6%E6%8E%92%E5%BA%8F/" class="">
+      桶排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E5%9F%BA%E6%95%B0radix%E6%8E%92%E5%BA%8F/" class="">
+      基数（radix）排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%8E%92%E5%BA%8F%E7%AE%97%E6%B3%95/%E7%BA%BF%E6%80%A7%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F/%E8%AE%A1%E6%95%B0%E6%8E%92%E5%BA%8F/" class="">
+      计数排序</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-39c6304eb1347c5e42e2c312faa76fad" class="toggle"  />
+    <label for="section-39c6304eb1347c5e42e2c312faa76fad" class="flex">
+      <a role="button" class="">
+        相向双指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%80%9D%E8%B7%AF/" class="">
+      思路</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-25bd632a71f1ce8b9c8587551ad805ec" class="toggle"  />
+    <label for="section-25bd632a71f1ce8b9c8587551ad805ec" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      两数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B8%89%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      三数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9B%E6%95%B0%E4%B9%8B%E5%92%8C/" class="">
+      四数之和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%89%E6%95%88%E4%B8%89%E8%A7%92%E5%BD%A2%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      有效三角形的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E7%9B%9B%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AE%B9%E5%99%A8/" class="">
+      盛最多的容器</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E7%9B%B8%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7cff68568693e11a934104dd6a9a5b11" class="toggle"  />
+    <label for="section-7cff68568693e11a934104dd6a9a5b11" class="flex">
+      <a role="button" class="">
+        滑动窗口（同向双指针）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-46684423e97412e0903c158a1d94f904" class="toggle"  />
+    <label for="section-46684423e97412e0903c158a1d94f904" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%95%BF%E5%BA%A6%E6%9C%80%E5%B0%8F%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      长度最小的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%97%A0%E9%87%8D%E5%A4%8D%E5%AD%97%E7%AC%A6%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E4%B8%B2/" class="">
+      无重复字符的最长子串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E4%B9%98%E7%A7%AF%E5%B0%8F%E4%BA%8E-k-%E7%9A%84%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      乘积小于 K 的子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%9A-k-%E4%B8%AA%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E6%95%B0%E7%BB%84/" class="">
+      最多 K 个重复元素的最长子数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%B0%86-x-%E5%87%8F%E5%88%B0-0-%E7%9A%84%E6%9C%80%E5%B0%8F%E6%93%8D%E4%BD%9C%E6%95%B0/" class="">
+      将 x 减到 0 的最小操作数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%89%BE%E5%88%B0%E6%9C%80%E9%95%BF%E7%9A%84%E5%8D%8A%E9%87%8D%E5%A4%8D%E5%AD%90%E5%AD%97%E7%AC%A6%E4%B8%B2/" class="">
+      找到最长的半重复子字符串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E8%BF%9E%E7%BB%AD1%E7%9A%84%E4%B8%AA%E6%95%B0-iii/" class="">
+      最大连续1的个数 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E6%BB%91%E5%8A%A8%E7%AA%97%E5%8F%A3%E5%90%8C%E5%90%91%E5%8F%8C%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%B0%8F%E8%A6%86%E7%9B%96%E5%AD%90%E4%B8%B2/" class="">
+      最小覆盖子串</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="toggle"  />
+    <label for="section-8ca06281b4846f12ed1c55f0ad4c8c6d" class="flex">
+      <a role="button" class="">
+        二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8545dd97fc7810f9c1e523b997ba2621" class="toggle"  />
+    <label for="section-8545dd97fc7810f9c1e523b997ba2621" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-d512583c73d2adcde78f4617e9137916" class="toggle"  />
+    <label for="section-d512583c73d2adcde78f4617e9137916" class="flex">
+      <a role="button" class="">
+        二分答案</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/h-%E6%8C%87%E6%95%B0-ii/" class="">
+      H 指数 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E7%A4%BC%E7%9B%92%E7%9A%84%E6%9C%80%E5%A4%A7%E7%94%9C%E8%9C%9C%E5%BA%A6/" class="">
+      礼盒的最大甜蜜度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%88%86%E7%AD%94%E6%A1%88/%E6%9C%80%E5%B0%8F%E5%8C%96%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      最小化数组中的最大值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58170321de0a3085860e3f61a7961a70" class="toggle"  />
+    <label for="section-58170321de0a3085860e3f61a7961a70" class="flex">
+      <a role="button" class="">
+        无序数组的二分查找</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E5%B3%B0%E5%80%BC/" class="">
+      寻找峰值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E5%AF%BB%E6%89%BE%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E6%9C%80%E5%B0%8F%E5%80%BC/" class="">
+      寻找旋转排序数组中的最小值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%90%9C%E7%B4%A2%E6%97%8B%E8%BD%AC%E6%8E%92%E5%BA%8F%E6%95%B0%E7%BB%84/" class="">
+      搜索旋转排序数组</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E9%A2%98%E5%8D%95/%E6%97%A0%E5%BA%8F%E6%95%B0%E7%BB%84%E7%9A%84%E4%BA%8C%E5%88%86%E6%9F%A5%E6%89%BE/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4022ccc4c97df067aededf2f151d55c7" class="toggle"  />
+    <label for="section-4022ccc4c97df067aededf2f151d55c7" class="flex">
+      <a role="button" class="">
+        链表相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ca2c340f1e8f85be2851d59cbe2968af" class="toggle"  />
+    <label for="section-ca2c340f1e8f85be2851d59cbe2968af" class="flex">
+      <a role="button" class="">
+        反转链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e720e505e3b8bf0dcf67564af0f66c46" class="toggle"  />
+    <label for="section-e720e505e3b8bf0dcf67564af0f66c46" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      反转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E4%B8%A4%E6%95%B0%E7%9B%B8%E5%8A%A0-ii/" class="">
+      两数相加 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8-ii/" class="">
+      反转链表 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/k-%E4%B8%AA%E4%B8%80%E7%BB%84%E7%BF%BB%E8%BD%AC%E9%93%BE%E8%A1%A8/" class="">
+      K 个一组翻转链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%8F%8D%E8%BD%AC%E9%93%BE%E8%A1%A8/%E9%A2%98%E5%8D%95/%E6%80%BB%E7%BB%93/" class="">
+      总结</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-1fbd5fb984c80296ba8aa709d5af148c" class="toggle"  />
+    <label for="section-1fbd5fb984c80296ba8aa709d5af148c" class="flex">
+      <a role="button" class="">
+        快慢指针</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7b3d808bbed524a213eb9ba13b022bdc" class="toggle"  />
+    <label for="section-7b3d808bbed524a213eb9ba13b022bdc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E9%87%8D%E6%8E%92%E9%93%BE%E8%A1%A8/" class="">
+      重排链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%BF%AB%E6%85%A2%E6%8C%87%E9%92%88/%E9%A2%98%E5%8D%95/%E5%9B%9E%E6%96%87%E9%93%BE%E8%A1%A8/" class="">
+      回文链表</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-495d8f706b49ec63ca54e87a2bca785c" class="toggle"  />
+    <label for="section-495d8f706b49ec63ca54e87a2bca785c" class="flex">
+      <a role="button" class="">
+        前后指针 AND 删除链表</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88%E9%A2%98%E7%9B%AE%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E7%9A%84%E5%80%92%E6%95%B0%E7%AC%AC-n-%E4%B8%AA%E8%8A%82%E7%82%B9/" class="">
+      前后指针（题目：删除链表的倒数第 N 个节点）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E8%8A%82%E7%82%B9/" class="">
+      删除链表中的节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0/" class="">
+      删除排序链表中的重复元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E5%88%A0%E9%99%A4%E6%8E%92%E5%BA%8F%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%9A%84%E9%87%8D%E5%A4%8D%E5%85%83%E7%B4%A0-ii/" class="">
+      删除排序链表中的重复元素 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E9%93%BE%E8%A1%A8%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95/%E5%89%8D%E5%90%8E%E6%8C%87%E9%92%88-and-%E5%88%A0%E9%99%A4%E9%93%BE%E8%A1%A8/%E4%BB%8E%E9%93%BE%E8%A1%A8%E4%B8%AD%E7%A7%BB%E9%99%A4%E8%8A%82%E7%82%B9/" class="">
+      从链表中移除节点</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-02de419e11af9e5b56531aec52f5d995" class="toggle"  />
+    <label for="section-02de419e11af9e5b56531aec52f5d995" class="flex">
+      <a role="button" class="">
+        二叉树相关算法（递归）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E9%80%92%E5%BD%92/" class="">
+      递归</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c892f149296fed7225535d4aff843554" class="toggle"  />
+    <label for="section-c892f149296fed7225535d4aff843554" class="flex">
+      <a role="button" class="">
+        普通二叉树</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="toggle"  />
+    <label for="section-4f1f8b0279a3735cb560fb1a7f8f36c6" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E6%B7%B1%E5%BA%A6/" class="">
+      二叉树的最大深度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%9B%B8%E5%90%8C%E7%9A%84%E6%A0%91/" class="">
+      相同的树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%AF%B9%E7%A7%B0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      对称二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%B9%B3%E8%A1%A1%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      平衡二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%8F%B3%E8%A7%86%E5%9B%BE/" class="">
+      二叉树的右视图</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%B7%AF%E5%BE%84%E6%80%BB%E5%92%8C/" class="">
+      路径总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%9E%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的垂序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E7%BF%BB%E8%BD%AC%E7%AD%89%E4%BB%B7%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      翻转等价二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E5%87%BA%E7%8E%B0%E6%AC%A1%E6%95%B0%E6%9C%80%E5%A4%9A%E7%9A%84%E5%AD%90%E6%A0%91%E5%85%83%E7%B4%A0%E5%92%8C/" class="">
+      出现次数最多的子树元素和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E8%8A%82%E7%82%B9%E4%B8%8E%E5%85%B6%E7%A5%96%E5%85%88%E4%B9%8B%E9%97%B4%E7%9A%84%E6%9C%80%E5%A4%A7%E5%B7%AE%E5%80%BC/" class="">
+      节点与其祖先之间的最大差值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E5%88%B0%E5%8F%B6%E8%B7%AF%E5%BE%84%E4%B8%8A%E7%9A%84%E4%B8%8D%E8%B6%B3%E8%8A%82%E7%82%B9/" class="">
+      根到叶路径上的不足节点</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E5%89%8D%E5%BA%8F%E4%B8%8E%E4%B8%AD%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从前序与中序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%B8%AD%E5%BA%8F%E4%B8%8E%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E5%BA%8F%E5%88%97%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      从中序与后序遍历序列构造二叉树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E6%99%AE%E9%80%9A%E4%BA%8C%E5%8F%89%E6%A0%91/%E9%A2%98%E5%8D%95/%E6%A0%B9%E6%8D%AE%E5%89%8D%E5%BA%8F%E5%92%8C%E5%90%8E%E5%BA%8F%E9%81%8D%E5%8E%86%E6%9E%84%E9%80%A0%E4%BA%8C%E5%8F%89%E6%A0%91/" class="">
+      根据前序和后序遍历构造二叉树</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7f7d57604733c76ae7c772a133e65d87" class="toggle"  />
+    <label for="section-7f7d57604733c76ae7c772a133e65d87" class="flex">
+      <a role="button" class="">
+        二叉搜索树（DFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91/" class="">
+      二叉搜索树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="toggle"  />
+    <label for="section-f12e5f0f355e1cdbd7b3c098e1769ae4" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E8%8C%83%E5%9B%B4%E5%92%8C/" class="">
+      二叉搜索树的范围和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%9A%84%E4%BC%97%E6%95%B0/" class="">
+      二叉搜索树中的众数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E4%B8%AD%E7%AC%AC-k-%E5%B0%8F%E7%9A%84%E5%85%83%E7%B4%A0/" class="">
+      二叉搜索树中第 K 小的元素</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91dfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E5%AD%90%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E9%94%AE%E5%80%BC%E5%92%8C/" class="">
+      二叉搜索子树的最大键值和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="toggle"  />
+    <label for="section-2b1a5a0dcb2e81c3de9f3084fe48f2e4" class="flex">
+      <a role="button" class="">
+        二叉树的最近公共祖先</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88lca/" class="">
+      最近公共祖先（LCA）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0445ad4c3202a3d467d0d55f36fe747c" class="toggle"  />
+    <label for="section-0445ad4c3202a3d467d0d55f36fe747c" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%90%9C%E7%B4%A2%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉搜索树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      二叉树的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E6%B7%B1%E5%8F%B6%E8%8A%82%E7%82%B9%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/" class="">
+      最深叶节点的最近公共祖先</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E6%9C%80%E8%BF%91%E5%85%AC%E5%85%B1%E7%A5%96%E5%85%88/%E9%A2%98%E5%8D%95/%E4%BB%8E%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E5%88%B0%E5%8F%A6%E4%B8%80%E4%B8%AA%E8%8A%82%E7%82%B9%E6%AF%8F%E4%B8%80%E6%AD%A5%E7%9A%84%E6%96%B9%E5%90%91/" class="">
+      从二叉树一个节点到另一个节点每一步的方向</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2caa0ce10315b500312f9b254653502f" class="toggle"  />
+    <label for="section-2caa0ce10315b500312f9b254653502f" class="flex">
+      <a role="button" class="">
+        二叉树的层序遍历（BFS）</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E5%B9%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%90%9C%E7%B4%A2bfs/" class="">
+      广度优先搜索（BFS）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-0e234b52440f57738100513cbb7d3cff" class="toggle"  />
+    <label for="section-0e234b52440f57738100513cbb7d3cff" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86/" class="">
+      二叉树的层序遍历</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E6%89%BE%E6%A0%91%E5%B7%A6%E4%B8%8B%E8%A7%92%E7%9A%84%E5%80%BC/" class="">
+      找树左下角的值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86-ii/" class="">
+      二叉树的层序遍历 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E9%A2%98%E5%8D%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%A0%82%E5%85%84%E5%BC%9F%E8%8A%82%E7%82%B9-ii/" class="">
+      二叉树的堂兄弟节点 II</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33dc4bc01086298ece980137b06948ea" class="toggle"  />
+    <label for="section-33dc4bc01086298ece980137b06948ea" class="flex">
+      <a role="button" class="">
+        回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E5%9B%9E%E6%BA%AF%E4%B8%8E-dfs/" class="">
+      回溯与 DFS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-adac7ade3f0612f174212695f818a57a" class="toggle"  />
+    <label for="section-adac7ade3f0612f174212695f818a57a" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ed707be896060952f77fdec3d8eceefa" class="toggle"  />
+    <label for="section-ed707be896060952f77fdec3d8eceefa" class="flex">
+      <a role="button" class="">
+        子集型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%94%B5%E8%AF%9D%E5%8F%B7%E7%A0%81%E7%9A%84%E5%AD%97%E6%AF%8D%E7%BB%84%E5%90%88/" class="">
+      电话号码的字母组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%90%E9%9B%86/" class="">
+      子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2/" class="">
+      分割回文串</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%AD%97%E6%AF%8D%E5%A4%A7%E5%B0%8F%E5%86%99%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      字母大小写全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%B1%82%E4%B8%80%E4%B8%AA%E6%95%B4%E6%95%B0%E7%9A%84%E6%83%A9%E7%BD%9A%E6%95%B0/" class="">
+      求一个整数的惩罚数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%B4%AF%E5%8A%A0%E6%95%B0/" class="">
+      累加数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E5%AD%90%E9%9B%86%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%A4%8D%E5%8E%9F-ip-%E5%9C%B0%E5%9D%80/" class="">
+      复原 IP 地址</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ab12b2734b151edb068c31a566d5f446" class="toggle"  />
+    <label for="section-ab12b2734b151edb068c31a566d5f446" class="flex">
+      <a role="button" class="">
+        组合型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88/" class="">
+      组合</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-iii/" class="">
+      组合总和 III</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C/" class="">
+      组合总和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E6%8B%AC%E5%8F%B7%E7%94%9F%E6%88%90/" class="">
+      括号生成</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E7%BB%84%E5%90%88%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%88%A0%E9%99%A4%E6%97%A0%E6%95%88%E7%9A%84%E6%8B%AC%E5%8F%B7/" class="">
+      删除无效的括号</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-7dcc6f8123f149f0dac855d495b8af04" class="toggle"  />
+    <label for="section-7dcc6f8123f149f0dac855d495b8af04" class="flex">
+      <a role="button" class="">
+        排列型回溯</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/%E5%85%A8%E6%8E%92%E5%88%97/" class="">
+      全排列</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%9B%9E%E6%BA%AF/%E9%A2%98%E5%8D%95/%E6%8E%92%E5%88%97%E5%9E%8B%E5%9B%9E%E6%BA%AF/n-%E7%9A%87%E5%90%8E/" class="">
+      N 皇后</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9e4293e29b763695de1a8e6980cf3e7b" class="toggle"  />
+    <label for="section-9e4293e29b763695de1a8e6980cf3e7b" class="flex">
+      <a role="button" class="">
+        动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BB%8E%E5%9B%9E%E6%BA%AF%E5%88%B0%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/" class="">
+      从回溯到动态规划</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/" class="">
+      0-1 背包 AND 完全背包</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB/" class="">
+      最长公共子序列 AND 编辑距离</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis/" class="">
+      最长递增子序列 LIS</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/" class="">
+      状态机 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%8C%BA%E9%97%B4-dp/" class="">
+      区间 DP</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp---%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/" class="">
+      树形 DP - 树的直径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/" class="">
+      树形 DP-树的最大独立集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%A0%91%E5%BD%A2-dp-%E6%9C%80%E5%B0%8F%E6%94%AF%E9%85%8D%E9%9B%86/" class="">
+      树形 DP-最小支配集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-01fa7daab18a844ddd2876f22acaca64" class="toggle"  />
+    <label for="section-01fa7daab18a844ddd2876f22acaca64" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-e8062004230dad0a4a28d2345ff09279" class="toggle"  />
+    <label for="section-e8062004230dad0a4a28d2345ff09279" class="flex">
+      <a role="button" class="">
+        入门动态规划</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E4%BD%BF%E7%94%A8%E6%9C%80%E5%B0%8F%E8%8A%B1%E8%B4%B9%E7%88%AC%E6%A5%BC%E6%A2%AF/" class="">
+      使用最小花费爬楼梯</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%84%E5%90%88%E6%80%BB%E5%92%8C-/" class="">
+      组合总和 Ⅳ</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%BB%9F%E8%AE%A1%E6%9E%84%E9%80%A0%E5%A5%BD%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E6%96%B9%E6%A1%88%E6%95%B0/" class="">
+      统计构造好字符串的方案数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E5%88%A0%E9%99%A4%E5%B9%B6%E8%8E%B7%E5%BE%97%E7%82%B9%E6%95%B0%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      删除并获得点数（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E6%89%93%E5%AE%B6%E5%8A%AB%E8%88%8D-ii/" class="">
+      打家劫舍 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%85%A5%E9%97%A8%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E7%8F%A0%E5%AE%9D%E7%9A%84%E6%9C%80%E9%AB%98%E4%BB%B7%E5%80%BC/" class="">
+      珠宝的最高价值</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-dc70cd90739dd13d12cbdae6edb099bb" class="toggle"  />
+    <label for="section-dc70cd90739dd13d12cbdae6edb099bb" class="flex">
+      <a role="button" class="">
+        0-1 背包 AND 完全背包</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E7%9B%AE%E6%A0%87%E5%92%8C/" class="">
+      目标和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E9%9B%B6%E9%92%B1%E5%85%91%E6%8D%A2/" class="">
+      零钱兑换</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%92%8C%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%80%BC%E7%9A%84%E6%9C%80%E9%95%BF%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E9%95%BF%E5%BA%A6/" class="">
+      和为目标值的最长子序列的长度</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%88%86%E5%89%B2%E7%AD%89%E5%92%8C%E5%AD%90%E9%9B%86/" class="">
+      分割等和子集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/0-1-%E8%83%8C%E5%8C%85-and-%E5%AE%8C%E5%85%A8%E8%83%8C%E5%8C%85/%E5%AE%8C%E5%85%A8%E5%B9%B3%E6%96%B9%E6%95%B0/" class="">
+      完全平方数</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="toggle"  />
+    <label for="section-3f9954cbcf89ee52c58bd5dbdeb1a04d" class="flex">
+      <a role="button" class="">
+        最长公共子序列 AND 编辑距离类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E5%88%A0%E9%99%A4%E6%93%8D%E4%BD%9C/" class="">
+      两个字符串的删除操作</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BA%A4%E9%94%99%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8D%E8%A6%81/" class="">
+      交错字符串（重要）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%B8%A4%E4%B8%AA%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E6%9C%80%E5%A4%A7%E7%82%B9%E7%A7%AF/" class="">
+      两个子序列的最大点积</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E5%85%AC%E5%85%B1%E5%AD%90%E5%BA%8F%E5%88%97-and-%E7%BC%96%E8%BE%91%E8%B7%9D%E7%A6%BB%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E7%9F%AD%E5%85%AC%E5%85%B1%E8%B6%85%E5%BA%8F%E5%88%97%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      最短公共超序列（值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-ce46403e5fa0345d842e661b93f14812" class="toggle"  />
+    <label for="section-ce46403e5fa0345d842e661b93f14812" class="flex">
+      <a role="button" class="">
+        最长递增子序列 LIS 类似题</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E5%BE%97%E5%88%B0%E5%B1%B1%E5%BD%A2%E6%95%B0%E7%BB%84%E7%9A%84%E6%9C%80%E5%B0%91%E5%88%A0%E9%99%A4%E6%AC%A1%E6%95%B0%E9%87%8D%E8%A6%81/" class="">
+      得到山形数组的最少删除次数(重要)</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%89%BE%E5%87%BA%E5%88%B0%E6%AF%8F%E4%B8%AA%E4%BD%8D%E7%BD%AE%E4%B8%BA%E6%AD%A2%E6%9C%80%E9%95%BF%E7%9A%84%E6%9C%89%E6%95%88%E9%9A%9C%E7%A2%8D%E8%B5%9B%E8%B7%91%E8%B7%AF%E7%BA%BF/" class="">
+      找出到每个位置为止最长的有效障碍赛跑路线</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97%E7%9A%84%E4%B8%AA%E6%95%B0/" class="">
+      最长递增子序列的个数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E6%97%A0%E7%9F%9B%E7%9B%BE%E7%9A%84%E6%9C%80%E4%BD%B3%E7%90%83%E9%98%9F/" class="">
+      无矛盾的最佳球队</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BF%84%E7%BD%97%E6%96%AF%E5%A5%97%E5%A8%83%E4%BF%A1%E5%B0%81%E9%97%AE%E9%A2%98%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      俄罗斯套娃信封问题（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%9C%80%E9%95%BF%E9%80%92%E5%A2%9E%E5%AD%90%E5%BA%8F%E5%88%97-lis-%E7%B1%BB%E4%BC%BC%E9%A2%98/%E4%BD%BF%E6%95%B0%E7%BB%84%E4%B8%A5%E6%A0%BC%E9%80%92%E5%A2%9E/" class="">
+      使数组严格递增</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-fccad940121bb43b0e06d0db503f6246" class="toggle"  />
+    <label for="section-fccad940121bb43b0e06d0db503f6246" class="flex">
+      <a role="button" class="">
+        状态机 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E5%86%B7%E5%86%BB%E6%9C%9F/" class="">
+      买卖股票的最佳时机含冷冻期</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA-iv/" class="">
+      买卖股票的最佳时机 IV</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA/" class="">
+      买卖股票的最佳时机</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E4%B9%B0%E5%8D%96%E8%82%A1%E7%A5%A8%E7%9A%84%E6%9C%80%E4%BD%B3%E6%97%B6%E6%9C%BA%E5%90%AB%E6%89%8B%E7%BB%AD%E8%B4%B9/" class="">
+      买卖股票的最佳时机含手续费</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E5%B0%86%E4%B8%89%E4%B8%AA%E7%BB%84%E6%8E%92%E5%BA%8F/" class="">
+      将三个组排序</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E8%AE%BF%E9%97%AE%E6%95%B0%E7%BB%84%E4%B8%AD%E7%9A%84%E4%BD%8D%E7%BD%AE%E4%BD%BF%E5%88%86%E6%95%B0%E6%9C%80%E5%A4%A7/" class="">
+      访问数组中的位置使分数最大</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E7%8A%B6%E6%80%81%E6%9C%BA-dp/%E6%9C%80%E5%A4%A7%E5%AD%90%E5%BA%8F%E5%88%97%E4%BA%A4%E6%9B%BF%E5%92%8C/" class="">
+      最大子序列交替和</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-70d3ee54f6e4356aa71562246a07aaac" class="toggle"  />
+    <label for="section-70d3ee54f6e4356aa71562246a07aaac" class="flex">
+      <a role="button" class="">
+        区间 DP</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%A4%9A%E8%BE%B9%E5%BD%A2%E4%B8%89%E8%A7%92%E5%89%96%E5%88%86%E7%9A%84%E6%9C%80%E4%BD%8E%E5%BE%97%E5%88%86/" class="">
+      多边形三角剖分的最低得分</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%8C%9C%E6%95%B0%E5%AD%97%E5%A4%A7%E5%B0%8F-ii/" class="">
+      猜数字大小 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%88%86%E5%89%B2%E5%9B%9E%E6%96%87%E4%B8%B2-ii/" class="">
+      分割回文串 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E7%9B%B8%E5%90%8C%E5%88%86%E6%95%B0%E7%9A%84%E6%9C%80%E5%A4%A7%E6%93%8D%E4%BD%9C%E6%95%B0%E7%9B%AE-ii/" class="">
+      相同分数的最大操作数目 II</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E8%AE%A9%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%88%90%E4%B8%BA%E5%9B%9E%E6%96%87%E4%B8%B2%E7%9A%84%E6%9C%80%E5%B0%91%E6%8F%92%E5%85%A5%E6%AC%A1%E6%95%B0/" class="">
+      让字符串成为回文串的最少插入次数</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E5%8C%BA%E9%97%B4-dp/%E5%90%88%E5%B9%B6%E7%9F%B3%E5%A4%B4%E7%9A%84%E6%9C%80%E4%BD%8E%E6%88%90%E6%9C%AC%E9%9A%BE%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      合并石头的最低成本（难，值得一看）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-9ec658d2e1ef9275f5d837f463cdb077" class="toggle"  />
+    <label for="section-9ec658d2e1ef9275f5d837f463cdb077" class="flex">
+      <a role="button" class="">
+        树形 DP- 树的直径</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E4%BA%8C%E5%8F%89%E6%A0%91%E4%B8%AD%E7%9A%84%E6%9C%80%E5%A4%A7%E8%B7%AF%E5%BE%84%E5%92%8C/" class="">
+      二叉树中的最大路径和</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E7%9B%B8%E9%82%BB%E5%AD%97%E7%AC%A6%E4%B8%8D%E5%90%8C%E7%9A%84%E6%9C%80%E9%95%BF%E8%B7%AF%E5%BE%84/" class="">
+      相邻字符不同的最长路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E6%9C%80%E9%95%BF%E5%90%8C%E5%80%BC%E8%B7%AF%E5%BE%84/" class="">
+      最长同值路径</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp--%E6%A0%91%E7%9A%84%E7%9B%B4%E5%BE%84/%E5%90%88%E5%B9%B6%E4%B8%A4%E6%A3%B5%E6%A0%91%E5%90%8E%E7%9A%84%E6%9C%80%E5%B0%8F%E7%9B%B4%E5%BE%84/" class="">
+      合并两棵树后的最小直径</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-8f0d35664b606755b1e7f4419a8dd662" class="toggle"  />
+    <label for="section-8f0d35664b606755b1e7f4419a8dd662" class="flex">
+      <a role="button" class="">
+        树形 DP-树的最大独立集</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8A%A8%E6%80%81%E8%A7%84%E5%88%92/%E9%A2%98%E5%8D%95/%E6%A0%91%E5%BD%A2-dp-%E6%A0%91%E7%9A%84%E6%9C%80%E5%A4%A7%E7%8B%AC%E7%AB%8B%E9%9B%86/t-%E7%A7%92%E5%90%8E%E9%9D%92%E8%9B%99%E7%9A%84%E4%BD%8D%E7%BD%AE/" class="">
+      T 秒后青蛙的位置</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-2457772d3a289da076b5a9afdafedcac" class="toggle"  />
+    <label for="section-2457772d3a289da076b5a9afdafedcac" class="flex">
+      <a role="button" class="">
+        单调栈</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-bb469a85d2a25597d7835e970b2b7ebc" class="toggle"  />
+    <label for="section-bb469a85d2a25597d7835e970b2b7ebc" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%8E%A5%E9%9B%A8%E6%B0%B4/" class="">
+      接雨水</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9F%B1%E7%8A%B6%E5%9B%BE%E4%B8%AD%E6%9C%80%E5%A4%A7%E7%9A%84%E7%9F%A9%E5%BD%A2/" class="">
+      柱状图中最大的矩形</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E6%A0%88/%E9%A2%98%E5%8D%95/%E6%9C%80%E5%A4%A7%E7%9F%A9%E5%BD%A2/" class="">
+      最大矩形</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-67968def31920fdf8c13945b55dc3f23" class="toggle"  />
+    <label for="section-67968def31920fdf8c13945b55dc3f23" class="flex">
+      <a role="button" class="">
+        单调队列</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-c81c8a7f2049c5a5ec3c624ccff27970" class="toggle"  />
+    <label for="section-c81c8a7f2049c5a5ec3c624ccff27970" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E7%BB%9D%E5%AF%B9%E5%B7%AE%E4%B8%8D%E8%B6%85%E8%BF%87%E9%99%90%E5%88%B6%E7%9A%84%E6%9C%80%E9%95%BF%E8%BF%9E%E7%BB%AD%E5%AD%90%E6%95%B0%E7%BB%84%E5%80%BC%E5%BE%97%E4%B8%80%E7%9C%8B/" class="">
+      绝对差不超过限制的最长连续子数组（值得一看）</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E6%BB%A1%E8%B6%B3%E4%B8%8D%E7%AD%89%E5%BC%8F%E7%9A%84%E6%9C%80%E5%A4%A7%E5%80%BC/" class="">
+      满足不等式的最大值</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E5%8D%95%E8%B0%83%E9%98%9F%E5%88%97/%E9%A2%98%E5%8D%95/%E5%92%8C%E8%87%B3%E5%B0%91%E4%B8%BA-k-%E7%9A%84%E6%9C%80%E7%9F%AD%E5%AD%90%E6%95%B0%E7%BB%84%E9%87%8D%E8%A6%81/" class="">
+      和至少为 K 的最短子数组（重要）</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-11be611fe899b046c5d5616ecb8063f7" class="toggle"  />
+    <label for="section-11be611fe899b046c5d5616ecb8063f7" class="flex">
+      <a role="button" class="">
+        图论相关算法</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="toggle"  />
+    <label for="section-a80c94d8ba00ff27e0dd97b4a2f34a10" class="flex">
+      <a role="button" class="">
+        数据结构</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b-%E6%A0%91/" class="">
+      B 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/b&#43;-%E6%A0%91/" class="">
+      B&#43; 树</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/lru-%E9%93%BE%E8%A1%A8/" class="">
+      LRU 链表</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B9%B6%E6%9F%A5%E9%9B%86/" class="">
+      并查集</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-33c92e072ed787a6b8d68b4cb71fa090" class="toggle"  />
+    <label for="section-33c92e072ed787a6b8d68b4cb71fa090" class="flex">
+      <a role="button" class="">
+        差分数组</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E6%A6%82%E8%BF%B0/" class="">
+      概述</a>
+  
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="toggle"  />
+    <label for="section-58b7ead5258e9ac02333b4c13ae1ebdd" class="flex">
+      <a role="button" class="">
+        题单</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/%E5%B7%AE%E5%88%86%E6%95%B0%E7%BB%84/%E9%A2%98%E5%8D%95/%E6%8B%BC%E8%BD%A6/" class="">
+      拼车</a>
+  
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <input type="checkbox" id="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="toggle" checked />
+    <label for="section-4b319e331d1c380a6a56ffe00ed2e4e2" class="flex">
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/" class="">
+        思维导图</a>
+      <img src="/icons/chevron-right.svg" class="book-icon" alt="Expand" />
+    </label>
+  
+
+          
+  <ul>
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/drmdirect-redering-manager/" class="">
+      DRM（Direct Redering Manager）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/elfexecutable-and-linking-format/" class="">
+      ELF（Executable and Linking Format）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/io-%E5%A4%9A%E8%B7%AF%E5%A4%8D%E7%94%A8/" class="">
+      IO 多路复用</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ipc/" class="">
+      IPC</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/jvm/" class="">
+      JVM</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/kafka/" class="">
+      Kafka</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/linux-namespace/" class="">
+      Linux Namespace</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/mysql/" class="">
+      MySQL</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/ooda%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E4%B8%8E%E5%88%86%E6%9E%90/" class="">
+      OODA面向对象程序设计与分析</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/rust-macro/" class="">
+      RUST Macro</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/redis/" class="">
+      Redis</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/unix-%E6%97%B6%E9%97%B4/" class="">
+      UNIX 时间</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/cgroupv2/" class="">
+      cgroupV2</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E5%8F%B7/" class="">
+      信号</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E4%BF%A1%E6%81%AF%E7%9A%84%E8%A1%A8%E7%A4%BA%E5%92%8C%E5%A4%84%E7%90%86/" class="">
+      信息的表示和处理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B/" class="">
+      守护进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F/" class="">
+      操作系统</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84/" class="">
+      数据结构</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E6%96%87%E4%BB%B6-io/" class="">
+      文件 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%8E%B0%E4%BB%A3%E8%BD%AF%E4%BB%B6%E5%B7%A5%E7%A8%8B/" class="">
+      现代软件工程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%A8%8B%E5%BA%8F%E7%9A%84%E6%9C%BA%E5%99%A8%E7%BA%A7%E8%A1%A8%E7%A4%BA/" class="">
+      程序的机器级表示</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%BA%BF%E7%A8%8B/" class="active">
+      线程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%99%9A%E6%8B%9F%E5%86%85%E5%AD%98vm/" class="">
+      虚拟内存（VM）</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BB%84%E6%88%90%E5%8E%9F%E7%90%86/" class="">
+      计算机组成原理</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C-%E8%80%83%E7%A0%94/" class="">
+      计算机网络-考研</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%A1%E7%AE%97%E6%9C%BA%E7%BD%91%E7%BB%9C/" class="">
+      计算机网络</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%AE%BE%E8%AE%A1%E6%A8%A1%E5%BC%8F/" class="">
+      设计模式</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%BF%9B%E7%A8%8B/" class="">
+      进程</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%93%BE%E6%8E%A5/" class="">
+      链接</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+      
+        <li>
+          
+  
+  
+
+  
+    <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E9%AB%98%E7%BA%A7-io/" class="">
+      高级 IO</a>
+  
+
+          
+  <ul>
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+        </li>
+      
+    
+  </ul>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</nav>
+
+
+
+
+  <script>(function(){var e=document.querySelector("aside .book-menu-content");addEventListener("beforeunload",function(){localStorage.setItem("menu.scrollTop",e.scrollTop)}),e.scrollTop=localStorage.getItem("menu.scrollTop")})()</script>
+
+
+
+  </div>
+</aside>
+ 
+
+    <div class="book-page">
+      <header class="book-header hidden">
+        
+  <div class="flex align-center justify-between">
+  <label for="menu-control">
+    <img src="/icons/menu.svg" class="book-icon" alt="Menu" />
+  </label>
+
+  <h3>线程</h3>
+
+  <label for="toc-control">
+    
+  </label>
+</div>
+
+
+  
+ 
+      </header>
+
+      
+      
+  <article class="markdown book-article"><pre tabindex="0"><code class="language-markmap" data-lang="markmap">---
+markmap:
+  initialExpandLevel: 2
+  spacingVertical: 30
+  spacingHorizontal: 180
+---
+
+# 线程
+- 线程标识
+  - 每个线程都有一个 ID，但是只有在具体的进程上下文中才有意义
+  - 线程 ID 用 pthread_t 数据类型进行表示
+  - pthread_self 用来获取线程自身的 ID ![pthread_self 用来获取线程自身的 ID](images/151f02069be97a1a09a685fbfa7407bbbee3f2d6a0475ff83142e93427fd8eb4.png)
+  - pthread_equal 用来判断两个线程 ID 是否相同 ![pthread_equal 用来判断两个线程 ID 是否相同](images/7c0f7d6cc50b5a247b409b0300f4f241659542394a96673e25bae8bfd1e3a66d.png)
+- 线程创建
+  - pthread_create ![pthread_create](images/c7535ccafab24e9e7ec3180d6816f9ce32c9d592bf4fe5522865f64fd2b31a1f.png)
+    - 不会设置 errno，而是直接返回错误码
+  - 当 pthread_create 成功返回时，tidp 包含了新创建线程的线程 ID
+  - 线程属性可以为 NULL
+  - 新创建的线程从 start_rtn 函数的地址开始运行
+  - 如果向 start_rtn 函数传递的参数不止一个，那么需要把这些参数放到一个结构中，然后把这个结构的地址作为 arg 参数传入
+- 线程终止
+  - 如果进程中的任意线程调用了exit、_Exit或者_exit，那么整个进程就会终止
+  - 单个线程可以通过 3 中方式退出
+    - 从 start_rtn 函数返回，其返回值是线程的退出码
+    - 线程可以被同一进程中的其他线程取消
+      - pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消 ![pthread_cancel 用来请求取消同一进程中的其他进程，被请求取消的线程可以忽略取消或者控制如何取消](images/382281fe728836fd81baaf08c12e6972e70c4c569d75c3739995ff60981f3bea.png)
+        - 调用线程不会等待
+      - 线程可以安排它退出时需要调用的函数，这样的函数被称为线程清理处理程序（thread cleanup handler），一个线程可以建立多个清理处理程序，这些函数被存储在栈中，所以执行顺序与注册顺序相反
+        - pthread_cleanup_push 和 pthread_cleanup_pop 函数 ![pthread_cleanup_push 和 pthread_cleanup_pop 函数](images/32410aaabe4bfe58eaa08f6c221fa58c321f91b6f45b2a0c12e1690f2d9b6398.png)
+          - pthread_cleanup_pop 函数中的 execute 参数设置为 0， 则在删除该清理函数之前，不执行该清理函数，如果为非零值，则执行。
+      - 注意：当线程从 start_rtn 返回而终止线程时线程不会调用线程处理程序，除非调用 pthread_exit 或者响应取消请求
+    - 线程调用 pthread_exit ![线程调用 pthread_exit](images/fda7a6c531d56e8af13b945c72b01eb6b59fc38a731ae3fe9d11c419d3be0781.png)
+      - rval_ptr
+        - 指向线程返回值的指针
+  - pthread_join ![pthread_join](images/38ae5fc4b3852cf7b50190e1d1e0a789b13b5b7fd383be44506dc60f37bc9aca.png)
+    - 调用线程将一直阻塞，直到指定的线程终止
+    - 可以根据 rval_ptr 来判断线程是如何终止的
+      - *rval_ptr = PTHREAD_CANCELED，线程被取消
+      - *rval_ptr = 返回码，线程调用 pthread_exit 或者从 start_rtn 函数中返回
+    - 调用 pthread_join 自动把线程置于分离状态，如果线程已经处于分离状态，则调用失败， errno = EINVAL
+    - 如果对线程返回值不感兴趣，则可以将 rval_ptr 设置 NULL
+  - 在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态： ![在默认情况下，线程的终止状态会保存直到对该线程调用 pthread_join。如果线程已经被分离，其底层存储资源可以在线程终止时立刻被收回，不能使用 pthread_join 来获取其终止状态，这会产生未定义行为。可以调用 pthread_detach 来使一个线程进入分离状态：](images/a928fa87f71f4595fe2b5944441cca8e5bb3bf730818365ee4de1ced2c476ab1.png)
+- 线程和进程的原语比较 ![线程和进程的原语比较](images/1e0139258ae4e18f25221150c4d1245cacdeb7fb9cfe3856c4a00052b3b8c8e8.png)
+- 线程同步
+  - 互斥量（mutex）
+    - 可以确保同一时间只有一个线程访问数据
+    - 对互斥量加锁之后，任何其他尝试再次对互斥量加锁的线程都会被阻塞，直到当前线程释放该互斥锁。
+    - 如果释放互斥量时有一个以上的线程阻塞，那么在该锁上阻塞的所有线程都会被唤醒，最先可运行的线程就会获得该锁
+    - 用 pthread_mutex_t 类型来表示互斥量
+    - 在使用之前，需要对它进行初始化
+      - 如果 mutex 是静态的，可以将其赋值为 PTHREAD_MUTEX_INITISLIZER
+      - 如果 mutex 不是静态的，可以调用 pthread_mutex_init 来进行初始化
+      - 如果 mutex 是动态分配的（通过 malloc），则还需要在释放内存时调用 pthread_mutex_destory
+    - 对互斥量加锁和解锁 ![对互斥量加锁和解锁](images/becb196de910641402ae853cd3923cc543f87bab51e98b10d68e42bc045445fd.png)
+      - 如果不希望线程被阻塞，调用 pthread_mutex_trylock,如何返回 0，则说明获取锁成功，如果返回 EBUSY，则说明不能获取锁
+      - pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间 ![pthread_mutex_timedlock 可以允许指定线程在互斥锁上阻塞直到指定的时间](images/4d8dec1defedd1b6b1443dc372209ca3f767ea34e8c1810ec54bcab2838a267d.png)
+        - 指定的时间值是绝对时间，而不是相对时间
+  - 读写锁 （reader-writer lock）
+    - 也被称为共享互斥锁（shared-exclusive lock）
+    - 读写锁有三种状态
+      - 读模式下加锁状态
+        - 所有以读模式加锁的线程都可以获得该锁，但是以写模式加锁的线程会被阻塞，直到所有线程都释放了他们的读锁
+        - 一般情况下，当有一个尝试获得写锁的线程被阻塞之后，通常会阻塞随后的尝试获取读锁的线程，避免读锁长时间占用，而等待的写锁长时间得不到满足
+      - 写模式下加锁状态
+        - 在这个锁被解锁之前，所有试图对这个锁加锁的线程都会被阻塞
+      - 不加锁状态
+    - 一次只有一个线程可以占有写模式的读写锁，但是多个线程可以同时占有读模式的读写锁
+    - 读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁 ![读写锁在使用之前必须进行初始化，在释放他们底层的内存之前必须摧毁](images/a14a0b3c29ec463a681dbe4fb89449d3771281d15e832a334846488fcc045804.png)
+    - 加锁和释放锁 ![加锁和释放锁](images/12e9bedae75a4a68e8bc91cb91b81c30287d5b111caf44b32144e6dc945b2d6e.png)
+      - 尝试获取锁，如果没有获取到锁，会返回 EBUSY ![尝试获取锁，如果没有获取到锁，会返回 EBUSY](images/eb882550bad129ef54e52379bb463eb32c98882bbc277b3c9246365bd0011e76.png)
+      - 带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT ![带有超时的读写锁，如果在规定的时间内不能获得锁，则返回 ETIMEDOUT](images/f458dc16b0a382b4125d1d8fca9b6df7a6aa99a80e52f2ac6c10b82d06ede999.png)
+        - 超时指定的是绝对时间，而不是相对时间
+  - 条件变量
+    - 条件变量与互斥量一起使用时，允许线程以无竞争的方式等待特定的条件发生
+    - 使用 pthread_cond_t 来表示条件变量
+    - 在使用条件变量之前必须对其进行初始化
+      - 如果是静态分配的条件变量，可以对其赋值为 PTHREAD_COND_INITIALIZER
+      - 如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数： ![如果是动态分配的条件变量，则需要调用 pthread_cond_init 函数：](images/6999882a179a765d5dd2c916b411bdcc427be7d6ec3ac6d02cd8efbe8952482d.png)
+    - 在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化 ![在释放条件变量底层的内存空间之前，可以使用 pthread_cond_destroy 来对条件变量进行反初始化](images/461649ae1bf17454c1d4a3217a20e8e7adece40f29aceedda13cbdb05c44d306.png)
+    - 等待条件变量改变： ![等待条件变量改变：](images/9cfce4cdcd2b408e2e76c501dc4fe329f43da668f3b69398ec89fd952ea27cc1.png)
+      - 传递给这两个函数的 mutex 必须已经处于锁住的状态（这主要是确保进行条件判断的时候没有其他线程修改条件），如果没有锁住 mutex，则可能进行条件判断不满足后，条件变量改变，而该变量刚好满足，但是此时该线程已经阻塞，故而不会接受到条件变量改变的信号
+      - 这两个函数会自动将调用线程放在等待条件的线程列表上。然后对互斥量解锁（确保其他线程可以更改 mutex 保护的共享数据）
+      - pthread_cond_wait 返回时，会将 mutex 重新恢复到锁住的状态
+    - 通知条件变量已经改变： ![通知条件变量已经改变：](images/2f394d9a611c1e24f53f49cac69573fa9e22b283811b47590efff4fe63b4b3d9.png)
+      - pthread_cond_signal 唤醒一个等待该条件的线程
+      - pthread_cond_broadcast 唤醒等待该条件的所有线程
+  - 自旋锁
+    - 与互斥量相似，但是不通过休眠来使线程等待，而是一直处于忙等状态（自旋）
+    - 适用于：锁被持有的时间短，而且线程不希望在重新调度上花费太多的成本
+    - 初始化和反初始化 ![初始化和反初始化](images/163b17cde25288fada25d85d50e6fb9b1dadc15d75a352ccf91e303ddc43aad9.png)
+      - pshared 表示进程共享属性，表明自旋锁是如何获取的
+        - PTHREAD_PROCESS_SHARED，则自旋锁能被可以访问锁底层内存的线程所获取，即便那些线程属于不同的进程
+        - PTHREAD_PROCESS_PRIVATE，自旋锁只能被初始化该锁的进程内部的线程锁访问
+    - 加锁和释放锁 ![加锁和释放锁](images/c4a312d5a097628fa004e1ce54c9bf4720ecf1916b51c551ebc1f2e7b040771b.png)
+      - pthread_spin_trylock 不能自旋
+      - 如果线程已经对自旋锁加锁了，但是仍然调用 pthread_spin_lock，会返回 EDEADLK 错误（或者其他错误），或者可能会永久自旋
+      - 不要在持有自旋锁的情况下调用会休眠的函数
+  - 屏障（barrier）
+    - 屏障允许每个线程等待，直到所有的合作线程都到达某一点，然后从该点继续执行
+    - 初始化和反初始化 ![初始化和反初始化](images/b5d1800b51fe1905fbb0974cbbac072b8941f91ea010fea53e40ea6e33658850.png)
+      - count 指定所有线程在继续运行之前，必须达到的线程数目
+    - 使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来 ![使用 pthread_barrier_wait 函数来表明，线程已经完成工作，准备等待其他线程赶上来](images/48f83bee857b5fed7f57213af79228967f59b73f1d53b69774cad91f168ea1df.png)
+    - 一旦达到屏障计数值，而且线程处于非阻塞状态，屏障就可以被重用。但是除非在调用了pthread_barrier_destroy 函数之后，又调用了 pthread_barrier_init 函数对计数用另外的数进行初始化，否则屏障计数不会改变。
+- 线程限制，sysconf 函数 ![线程限制，sysconf 函数](images/3fe171e3aa912bae370f7c2585bfc2986d3c62eea15c44d4720bb1a8fc0dfe55.png)
+- 属性
+  - pthread 接口通过设置与每个对象关联的不同属性来细调线程和对象之间的行为
+  - 通常，管理这些属性的函数都遵循相同的模式
+    - 每个对象与它自己类型的属性对象进行关联
+      - 例如，线程与线程属性关联，互斥量以互斥量属性关联
+    - 一个属性对象可以含有多个属性。属性对象对于应用程序来说是不透明的，需要提供相应的函数来管理属性对象
+    - 有初始化函数，把属性对象设置为默认值
+    - 有销毁属性对象的函数
+    - 每个属性都有一个从属性对象中获取属性值的函数
+    - 每个属性都有一个设置属性值的函数，属性值作为参数按值传递
+  - 线程属性（pthread_attr_t）
+    - 初始化函数和反初始化函数 ![初始化函数和反初始化函数](images/3b52ad23ce3675f873fbfb6e7d0dd8f3a1c300327d4b6286ede934f8416fc444.png)
+      - 反初始化函数会使用无效的值来初始化属性对象，因此，会导致该属性对象不可用
+    - 属性 ![属性](images/82e9bf172c5038b6ba76177980be9bf98eb776ecf9b28d9da76dd95881b8b633.png)
+      - detachstate ![detachstate](images/8bad8f0a2de1056086ec1186c21b81b755dc1315c390a50c1b83e16ea5e56c3e.png)
+        - PTHREAD_CREATE_DETACHED
+          - 以分离状态启动线程。通常在不想知道线程的返回结果时使用
+        - PTHREAD_CREATE_JOINABLE
+          - 正常启动线程
+      - stack ![stack](images/d45b10f01b52b535ca9d54ae86e336ef109be9bdcfc59539f1178bc25a72dd22.png)
+        - stackaddr 被定义为栈的最低内存地址（可能是栈的“最高处”）
+      - stacksize（不能小于 PTHREAD_STACK_MIN） ![stacksize（不能小于 PTHREAD_STACK_MIN）](images/76d488d6c7a1477004c2f0c4c2009d4db7aef40fe106f8b0ad77d3740bb72707.png)
+        - 不用自己处理栈的分配问题，但是改变默认栈的大小
+      - guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小 ![guardsize 控制线程栈末尾之后用以避免栈溢出的扩展内存的大小，常用值是系统页的大小](images/45cfe94d6eedffd124da3cdfc9e0fffa3b68183b4a1f73b5e0e17fe418338f6a.png)
+        - 如果修改了线程属性 stackattr，相当于设置了 guardsize = 0
+      - 还有一些实时相关的属性来供实时应用程序使用
+  - 互斥量属性（pthread_mutexattr_t）
+    - 初始化和反初始化函数 ![初始化和反初始化函数](images/61abd645137be0f6bd30e43481a1dcd529a90aac64941a612bb7d2edcad63aeb.png)
+    - 属性
+      - 进程共享属性 ![进程共享属性](images/926b40e1b4d351c335747e5a5dfa5e0cb652b3c73a9e1f976c01ad90bbf6337e.png)
+        - PTHRAD_PROCESS_PRIVATE
+          - 默认值
+        - PTHREAD_PROCESS_SHARED
+          - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步
+      - 健壮属性 ![健壮属性](images/ec1e234e806d2504ad75b704e1667cbec841284f5688509a30357bd280022303.png)
+        - 用于在多个进程间共享的互斥量
+        - 当持有互斥量的进程终止时，要解决互斥量状态恢复的问题
+        - PTHREAD_MUTEX_STALLED
+          - 持有互斥量的进程终止时不采取动作
+        - PTHREAD_MUTEX_ROBUST
+          - 当另一个进程的线程调用 pthread_mutex_lock 时返回 EOWNERDEAD，而不是 0
+          - 为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的 ![为了使 pthread_mutex_lock 正常工作，可以使用 pthread_mutex_consistent 函数来指示该锁保护的数据与在互斥量解锁之后是一致的](images/6046e99634f833a9f1bdbb72f5e1b0396e9d15eca3f4bf7c4f1eade79c158707.png)
+            - 同时，如果没有调用此函数，但是调用了 pthread_mutex_unlock 函数，那么由于该锁而阻塞的线程会收到 ENOTRECOVERABLE （不可恢复）错误码，同时该互斥量将不再可用
+            - 综上，可以尝试恢复互斥量保护的数据之后，调用此函数，就可以使该互斥量正常工作
+      - 类型属性 ![类型属性](images/dbbbdb008c4df7136320c588b9175ba732c9cb30b3cf11d8fa627184524f2baf.png)
+        - 控制互斥量的锁定特性
+        - PTHREAD_MUTEX_NORMAL
+          - 不做任何特殊的错误检查或死锁检测
+        - PTHREAD_MUTEX_ERRORCHECK
+          - 提供错误检查
+        - PTHREAD_MUTEX_RECURSIVE
+          - 此互斥量类型允许同一线程在互斥量解锁之前对该互斥量进行多次加锁
+          - 此种互斥量维护锁的计数，在解锁次数和加锁次数不相同的情况下，不会释放
+        - PTHREAD_MUTEX_DEFAULT
+          - 操作系统在实现它的时候可以把这种类型自由地映射到其他互厅量类型中的一种
+        - 上述类型的行为总结 ![上述类型的行为总结](images/ec70dcdfa855ce3c0ac963982fb1a0817762fe437f8c8c689d160348795dae60.png)
+          - 不占用时解锁的含义是：一个线程对被另一个线程所加锁的互斥量进行解锁的情况
+  - 读写锁属性（pthread_rwlockattr_t）
+    - 初始化与反初始化 ![初始化与反初始化](images/162cc4cfce2b5d33bf61aa66763196812f5b76711819a538a7bcef91e11357aa.png)
+    - 属性
+      - 进程共享属性 ![进程共享属性](images/cce272bb6e303fed850e83aef24d63e1a9b24b9458ac5ae30d438b009f6f8214.png)
+        - PTHRAD_PROCESS_PRIVATE
+          - 默认值
+        - PTHREAD_PROCESS_SHARED
+          - 内核允许多个相互独立的多个进程把同一个内存数据块映射到他们各自独立的地址空间中，所以，多个进程也可能需要同步，此时，如果在该共享内存中分配了互斥量，就可以用于这些进程之间的同步
+  - 条件变量属性
+    - 初始化与反初始化 ![初始化与反初始化](images/fe6a49723c4500d284a1111c5380955cc849bd3cea256fa42d3f1e8e252b5a38.png)
+    - 属性
+      - 进程共享属性 ![进程共享属性](images/0d4cdc5c3463ac2bf7e6a5070f1d1dd6764663558d8f67ff3374a0223f25072e.png)
+      - 时钟属性 ![时钟属性](images/2186a97258e40324ea84274aef6ef71496209a5b7014a8848b046c45c36d6412.png)
+        - 控制 pthread_cond_timedwait 函数的超时参数（tspr）采用的是哪个时钟
+        - 合法值是时钟 ID ![合法值是时钟 ID](images/1ab58755a6b050f324d62a4d18a15ba0b2e629784c90f61146b4e9c8d5a5de72.png)
+  - 屏障属性（pthread_barrierattr_t）
+    - 初始化与反初始化 ![初始化与反初始化](images/1ea70104d726e4303ca0280dc602083cbde940473c1140239bdc0e16084019d9.png)
+    - 进程共享属性 ![进程共享属性](images/d81915e7577cdc8bb5a8a2f28e430c345c19503285ac7d8129de293c4e256a0e.png)
+- 重入
+  - 如果一个函数在相同的时间点可以被多个线程安全地调用，则称该函数是线程安全的
+  - 支持线程安全函数的操作系统实现会在&amp;lt;unistd.h&amp;gt; 中定义符号 _POSIX_THREAD_SAFE_FUNCTIONS。应用程序也可以在sysconf 函数中传入_SC_THREAD_SAFE_FUNCTIONS 参数在运行时检查是否支持线程安全函数
+  - POSIX.1 中不能保证线程安全的函数 ![POSIX.1 中不能保证线程安全的函数](images/5fd6b51c2dfb73ab9273e8331a9635783fe1d583ff9c40ad43009538070cbbc4.png)
+    - 在 Single Unix Specification 中定义的所有函数中，除了左侧图片上的函数不能保证线程安全，其他函数都保证是线程安全的
+    - termid 和 tmpnam 函数在参数传入空指针时并不能保证是线程安全的
+    - 如果参数 mbstate_t 传入的是空指针，也不能保证 wcrtomb 和 wcsrtombs 函数是线程安全的
+  - 替代的线程安全函数 ![替代的线程安全函数](images/5144f2f2ecddc186885661edcaf3e2c0775561139d8b1c0a92b3c5ae87e41081.png)
+    - *_r 表示是可重入的
+    - 很多函数并不是线程安全的，因为它们返回的数据存放在静态的内存缓冲区中。通过修改接口，要求调用者自己提供缓冲区可以使函数变为线程安全
+  - POSIX.1 提供了以线程安全的方式管理 FILE 对象的方法
+    - 函数 ![函数](images/84be644c36a66e0108f44af82bf9e6b51018ac2ef69aef634b216c4536405924.png)
+    - FILE 对象内部的锁是递归的（可重入的）
+    - 如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数： ![如果在加锁的情况下，一次只写入一个字符，性能会有很严重的下降，故而提出了下列函数：](images/299038bb0c620e205879e0e171aed47e7ce48f87732c617ed61aeb16b32edbe6.png)
+      - 一旦对FILE对象进行加锁，就可以在释放锁之前对这些函数进行多次调用。这样就可以多次的数据读写上分摊总的加解锁的开销
+- 线程特定数据（thread-specific data）
+  - 一个进程中的所有线程都可以访问这个进程的整个地址空间
+  - 除了使用寄存器以外，一个线程没有办法阻止另一个线程访问它的数据。线程特定数据也不例外。虽然底层的实现部分并不能阻止这种访问能力，但管理线程特定数据的函数可以提高线程间的数据独立性，使得线程不太容易访问到其他线程的线程特定数据
+  - 键
+    - 在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问 ![在分配线程特定数据之前，需要创建与该数据关联的键，这个键用于获取对线程特定数据的访问](images/beb562cde4959da0a7eeb5d34c9449ecafeed7fffee3f4bdc22f6b47a0444ac7.png)
+      - 创建的键存储在 keyp 指向的内存单元中，这个键可以被进程中的所有线程使用，但每个线程 把这个键与不同的线程特定数据地址进行关联
+      - 创建新键时，每个线程的数据地址设为空值
+      - destructor 被称为析构函数，当线程退出且该线程与该键关联的数据地址不为空时被调用。可以为 NULL
+        - 调用顺序在线程清理函数之后
+        - 线程的三种终止方式都会执行析构函数
+        - 析构函数可能会调用另一个函数，在析构函数中也可能创建新的线程特定数据，并且把这个数据与当前的键关联起来。当所有的析构函数都调用完成之后，系统会检查是否还有非空的线程特定数据值与该键关联，如果有的话，再次调用析构函数，一直重复直到线程的所有键都为空线程特定数据值或者重复了 PTHREAD_DESTRUCTOR_ITERATIONS 定义的最大次数的尝试
+      - 每个操作系统可以对进程可分配的键的数量进行限制（PTHREAD_KEYS_MAX）
+    - 取消键与线程特定数据值之间的联系 ![取消键与线程特定数据值之间的联系](images/d6ac63075316647703182a86ccf23bc959a175166ffcd3b6425959c84ca1041c.png)
+      - 不会激活与键关联的析构函数
+  - 将键和线程特定数据联系起来 ![将键和线程特定数据联系起来](images/5386747fc50f02879544261454991a1d67a1a453dbd8a76af8e21359ce118209.png)
+  - pthread_once
+    - 只执行一次，可以解决数据竞争问题
+    - pthread_once_t ![pthread_once_t](images/2598999862242dcf5f39b2cfb2ecff69eb96be3685a76b9d2d35cba07b22736e.png)
+    - pthread_once 函数 ![pthread_once 函数](images/dfc5cdbe461cd0449d6e9ae658d7c8dac6136187208245513ca891080d6b044c.png)
+      - initflag 必须是一个非本地的变量（全局变量或者静态变量），而且必须初始化为 PTHREAD_ONCE_INIT
+- 取消选项
+  - 有 2 个线程属性并没有包含在 pthread_attr_t 中：可取消状态和可取消类型
+  - 调用 pthread_cancel 的线程并不等待线程终止，直到线程到达某个取消点
+    - 取消点事线程检查它是否被取消的一个位置，如果取消了，则按照请求行事
+    - POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现 ![POSIX.1 保证线程调用上图中的任意函数时，取消点都会出现](images/84285ad67238972e88c8c4fd21ee36a0feb029c05c1a7bd08ca7759b003dcce5.png)
+    - POSIX.1 定义的可选的取消点 ![POSIX.1 定义的可选的取消点](images/0bb86bdaf31b80da4ec572fa7985648b779baf830c6d1f319b1e826788756592.png)
+  - 可取消状态属性 ![可取消状态属性](images/f7b0a2783e0894b885f899e1a08046985cca202663ef5af1be00ed1ab3e4c847.png)
+    - PTHREAD_CANCEL_ENABLE，默认值
+      - 当在取消点收到 pthread_cancel 发出的请求时，此线程会被取消，并调用注册的线程清理函数
+    - PTHREAD_CANCEL_DISABLE
+      - pthread_cancel 并不会杀死此线程，但是会将请求挂起，当线程变为 PTHREAD_CACEL_ENABLE 时就会在下一个取消点上对所有挂起的取消请求进行处理
+    - pthread_setcancelstate把当前的可取消状态设置为state，把原来的可取消状态存储在由 oldstate指向的内存单元，这两步是一个原子操作
+    - pthread_testcancel 函数用于添加自己的取消点 ![pthread_testcancel 函数用于添加自己的取消点](images/99bd0490c5a4aa6cc3800eb689a93f04266a90368d7985a0e41ef281ded34c00.png)
+      - 调用pthread_testcancel时，如果有某个取消请求正处于挂起状态，而且取消并没有置为无效，那么线程就会被取消。但是，如果取消被置为无效，pthread_testcancel调用就没有任何效果
+  - 可取消类型 ![可取消类型](images/dab5c97880bab5f57541f3b340d0e303557721d20363b335a894ec21045ee3fe.png)
+    - PTHRADCANCEL_DEFERRED
+      - 在取消点处取消
+    - PTHREAD_CANCEL_ASYNCHRONOUS
+      - 可以在任意时间取消，而不是非得遇到检查点
+- 线程与信号
+  - 每个线程都有自己的信号屏蔽字，但是信号的处理是进程中所有线程共享的（意味着当某个线程修改了与某个信号相关的处理行为之后，则所有线程都共享这个处理行为的改变）
+  - 进程中信号是被递送到单个线程的
+  - sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask ![sigprocmask 在多线程的进程中的行为没有被定义，必须使用 pthread_sigmask](images/e3f2506baa7c44b83bce0a876f28d3601f22eaecd167cc59617b2dd5ea58dd7e.png)
+    - how 参数
+      - SIG_BLOCK
+        - 把信号集添加到线程信号屏蔽字中
+      - SIG_SETMASK
+        - 用信号集替换线程的信号屏蔽字
+      - SIG_UNBLOCK
+        - 从线程信号屏蔽字中移除信号集
+    - 线程可以通过把set 参数设置为 NULL，并把oset参数设置为sigset_t结构的地址，来获取当前的信号屏蔽字。这种情况中的how参数会被忽略
+  - sigwait 等待一个或多个信号的出现 ![sigwait 等待一个或多个信号的出现](images/07014290650ac7c4464a6019cda9cfaef99abf052711c644d502dbd9e2b3cad5.png)
+    - set 参数指定线程等待的信号集
+    - 返回时，signop 指向的整数将包含发送信号的数量
+    - 在返回之前，sigwait将从进程中移除那些处于挂起等待状态的信号。如果具体实现支持排队信号，并且信号的多个实例被挂起，那么sigwait将会移除该信号的一个实例，其他的实例还要继续排队
+      - 为了避免错误的行为发生，线程在调用 sigwait 之前，必须阻塞那些它正在等待的信号，否则有可能信号直接被发送给线程
+    - 使用 sigwait 的好处在于它可以简化信号处理，允许把异步产生的信号用同步的方式处理。
+      - 为了防止信号中断线程，可以把信号加到每个线程的信号屏蔽字中。然后可以安排专用线程处理 信号。
+      - 这些专用线程可以进行函数调用，不需要担心在信号处理程序中调用哪些函数是安全的，因为这些函数调用来自正常的线程上下文，而非会中断线程正常执行的传统信号处理程序
+    - 如果多个线程在sigwait的调用中因等待同一个信号而阻塞，那么在信号递送的时候，就只有一个线程可以从 sigwait 中返回
+    - 如果一个信号被捕获（例如进程通过使用 sigaction建立了一个信号处理程序），而且一个线程正在sigwait调用中等待同一信号，那么这时将由操作系统实现来决定以何种方式递送信号。操作系统实现可以让sigwait返回，也可以激活信号处理程序，但这两种情况不会同时发生
+  - pthread_kill 用于将信号发送给线程 ![pthread_kill 用于将信号发送给线程](images/396111081c29abd0d07862fc1317b4b67b94b6d417b465abff4a6e43cbde747f.png)
+    - 可以传一个 0 值的 signo 来检查线程是否存在
+    - 如果信号的默认处理动作是终止该进程，那么把信号传递给某个线程仍然会杀死整个进程
+    - 闹钟定时器是进程资源，并且所有的线程共享相同的闹钟。所以，进程中的多个线程不可能互不干扰（或互不合作）地使用闹钟定时器
+  - 新建线程会继承当前线程的信号屏蔽字
+- 线程与 fork
+  - 如果父进程包含一个以上的线程，子进程在 fork 返回后，如果不是紧接着调用 exec，就需要清理锁状态（从父进程的地址空间中继承而来）
+    - 在子进程中，只有一个线程。此线程是父进程中调用 fork 的线程的副本构成的
+    - 如果父进程中的该线程持有锁，子进程同样持有这些锁，这导致了问题：子进程中的线程没有办法知道它占有了哪些锁、需要释放哪些锁
+      - 如果 fork 之后立马调用 exec 则不会有任何问题
+      - 为了解决这个问题，在 fork 返回和在子进程调用一个 exec 函数之间，子线程只能调用异步信号安全的函数
+  - 要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序 ![要在 fork 时清除锁的状态，可以调用 pthread_atfork 函数建立 fork 处理程序](images/1a58ea0198774dd8d306e0bf1dddcf63079cc32571352363d89e031d2cdf0c08.png)
+    - prepare 处理程序有父进程在 fork 创建子进程前调用
+      - 任务是对父进程中定义的所有锁进行加锁
+    - parent 处理程序在 fork 创建子进程之后，返回之前在父进程上下文调用
+      - 任务是对 prepare 获取的所有锁进行解锁
+    - child 处理程序在 fork 返回之前在子进程的上下文中调用
+      - 释放 prepare 处理程序获取的所有锁
+    - 存在一些不足之处，只能在有限情况下使用：
+      - 没有很好的办法对较复杂的同步对象（如条件变量或者屏障）进行状态的重新初始化
+      - 某些错误检查的互斥量实现在child fork处理程序试图对被父进程加锁的互斥量进行解锁时会产生错误
+      - 递归互斥量不能在 child fork 处理程序中清理，因为没有办法确定该互斥量被加锁的次数
+      - 如果子进程只允许调用异步信号安全的函数，child fork 处理程序就不可能清理同步对象， 因为用于操作清理的所有函数都不是异步信号安全的。实际的问题是同步对象在某个线程调用 fork 时可能处于中间状态，除非同步对象处于一致状态，否则无法被清理
+      - 如果应用程序在信号处理程序中调用了fork（这是合法的，因为 fork 本身是异步信号安全的)，pthread_atfork 注册的 fork 处理程序只能调用异步信号安全的函数，否则结果将是未定义的</code></pre></article>
+ 
+      
+
+      <footer class="book-footer">
+        
+  <div class="flex flex-wrap justify-between">
+
+<div>
+
+</div>
+
+<div>
+
+</div>
+
+</div>
+
+
+
+
+
+  
+  
+  
+  <div class="flex flex-wrap justify-between">
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E7%A8%8B%E5%BA%8F%E7%9A%84%E6%9C%BA%E5%99%A8%E7%BA%A7%E8%A1%A8%E7%A4%BA/" class="flex align-center">
+        <img src="/icons/backward.svg" class="book-icon" alt="Backward" />
+        <span>程序的机器级表示</span>
+      </a>
+    
+    </span>
+    <span>
+    
+      <a href="/docs/%E6%80%9D%E7%BB%B4%E5%AF%BC%E5%9B%BE/%E8%99%9A%E6%8B%9F%E5%86%85%E5%AD%98vm/" class="flex align-center">
+        <span>虚拟内存（VM）</span>
+        <img src="/icons/forward.svg" class="book-icon" alt="Forward" />
+      </a>
+    
+    </span>
+  </div>
+  
+
+
+ 
+        
+  
+  <div class="book-comments">
+
+</div>
+  
+ 
+        
+        
+  
+ 
+        
+  
+  
+    <script>(function(){document.querySelectorAll("pre:has(code)").forEach(e=>{e.addEventListener("click",e.focus),e.addEventListener("copy",function(t){if(t.preventDefault(),navigator.clipboard){const t=window.getSelection().toString()||e.textContent;navigator.clipboard.writeText(t)}})})})()</script>
+  
+
+      </footer>
+
+      <label for="menu-control" class="hidden book-menu-overlay"></label>
+    </div>
+
+    
+  
+ 
+  </main>
+
+  
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

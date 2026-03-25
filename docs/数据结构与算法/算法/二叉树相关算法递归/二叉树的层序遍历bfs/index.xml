@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>二叉树的层序遍历（BFS） on Cline&#39;s Blog</title>
+    <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/</link>
+    <description>Recent content in 二叉树的层序遍历（BFS） on Cline&#39;s Blog</description>
+    <generator>Hugo</generator>
+    <language>zh_cn</language>
+    <atom:link href="https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>广度优先搜索（BFS）</title>
+      <link>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E5%B9%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%90%9C%E7%B4%A2bfs/</link>
+      <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+      <guid>https://cline0.github.io/docs/%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%AE%97%E6%B3%95/%E7%AE%97%E6%B3%95/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9B%B8%E5%85%B3%E7%AE%97%E6%B3%95%E9%80%92%E5%BD%92/%E4%BA%8C%E5%8F%89%E6%A0%91%E7%9A%84%E5%B1%82%E5%BA%8F%E9%81%8D%E5%8E%86bfs/%E5%B9%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%90%9C%E7%B4%A2bfs/</guid>
+      <description>&lt;p&gt;前序、中序、后序遍历都是深度优先搜索算法（DFS）。&lt;/p&gt;&#xA;&lt;p&gt;&lt;img src=&#34;../../../../images/2024/1733401729638-03e8a4d4-3d6e-497b-bd97-6dc12caf4e79.png&#34; alt=&#34;&#34; /&gt;&lt;/p&gt;&#xA;&lt;p&gt;广度优先搜索从根节点出发，优先遍历所有的“直系”子节点。而深度优先搜索优先遍历子节点的子节点。&lt;/p&gt;&#xA;&lt;h2 id=&#34;实现&#34;&gt;实现&lt;a class=&#34;anchor&#34; href=&#34;#%e5%ae%9e%e7%8e%b0&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;p&gt;用两个数组，一个 current 一个 next 分别表示当前遍历的根节点们和下一次需要遍历的根节点们。&lt;/p&gt;&#xA;&lt;p&gt;当我们遍历 current 的时候，就将 current 根节点的直系子节点加入到 next 中，下一次遍历的时候，就将 next 赋给 current，如此循环，直至 current 当中没有根节点。&lt;/p&gt;&#xA;&lt;p&gt;我们可以将上述算法优化为使用一个数组，即将 current 和 next 合二为一，使用一个双端队列来存储：&lt;/p&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;每次遍历根节点的时候，事先保存这次遍历的根节点的数量 n，然后循环 n 次，每遍历一个根节点就将其从队列头中删除&lt;/li&gt;&#xA;&lt;li&gt;根节点的直系子节点直接加入队尾&lt;/li&gt;&#xA;&lt;/ul&gt;&#xA;&lt;p&gt;代码看：&lt;/p&gt;&#xA;&lt;p&gt;&lt;a href=&#34;https://www.yuque.com/cline-mly1u/bgacuc/kuk4k41lzlp2a79x&#34;&gt;二叉树的层序遍历&lt;/a&gt;&lt;/p&gt;&#xA;&lt;h2 id=&#34;应用&#34;&gt;应用&lt;a class=&#34;anchor&#34; href=&#34;#%e5%ba%94%e7%94%a8&#34;&gt;#&lt;/a&gt;&lt;/h2&gt;&#xA;&lt;ul&gt;&#xA;&lt;li&gt;用来实现树的层序遍历&lt;/li&gt;&#xA;&lt;li&gt;可以被用来实现树的深度有关的代码&lt;/li&gt;&#xA;&lt;/ul&gt;</description>
+    </item>
+  </channel>
+</rss>
